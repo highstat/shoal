@@ -36,8 +36,11 @@ targets:
     sources:
       - App
       - Shared
+      - Metadata
     dependencies:
       - target: ShoalEngine
+      - target: ShoalPreview
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.shoal.Shoal
@@ -49,7 +52,23 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../Frameworks"]
+  ShoalPreview:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: App/Localizable.xcstrings
+      - path: PreviewExtension
+        excludes: [Info.plist, Preview.entitlements]
+      - Metadata
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.shoal.Shoal.Preview
+        INFOPLIST_FILE: PreviewExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: PreviewExtension/Preview.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+
   shoal-cli:
     type: tool
     platform: macOS
@@ -65,3 +84,21 @@ targets:
         USER_HEADER_SEARCH_PATHS: $(SRCROOT)/Engine
         OTHER_LDFLAGS: ["$(inherited)", "$(LIBTORRENT_LDFLAGS)", "-lc++"]
         SWIFT_STRICT_CONCURRENCY: complete
+
+  ShoalUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [tests/UI]
+    dependencies:
+      - target: Shoal
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Shoal
+schemes:
+  Shoal:
+    build:
+      targets:
+        Shoal: all
+    test:
+      targets: [ShoalUITests]

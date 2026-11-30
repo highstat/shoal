@@ -5,3 +5,4 @@ Shoal.xcodeproj/
 Config/Libtorrent.xcconfig
 *.xcuserstate
 xcuserdata/
+dist/

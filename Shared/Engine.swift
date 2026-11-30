@@ -28,6 +28,10 @@ nonisolated struct TransferSnapshot: Sendable, Equatable, Identifiable {
     var hasMetadata: Bool
     var sequential: Bool
     var gated: Bool
+    var queued: Bool
+    var rateLimited: Bool
+    var storageMissing: Bool
+    var nextFile: Int?
     var progress: Double
     var totalWanted: Int64
     var totalWantedDone: Int64
@@ -50,7 +54,7 @@ nonisolated struct TransferSnapshot: Sendable, Equatable, Identifiable {
         return TimeInterval(totalWanted - totalWantedDone) / TimeInterval(downloadRate)
     }
     /// Finished downloading. A blocked torrent has nothing wanted, which libtorrent reports as "finished"; it is not done.
-    var isDone: Bool { (state == .finished || state == .seeding) && trust != .blocked }
+    var isDone: Bool { (state == .finished || state == .seeding) && !gated && hasMetadata && totalWanted > 0 && trust != .blocked }
 }
 
 nonisolated struct FileSnapshot: Sendable, Equatable, Identifiable {
@@ -58,8 +62,16 @@ nonisolated struct FileSnapshot: Sendable, Equatable, Identifiable {
     var path: String
     var size: Int64
     var done: Int64
+    var verifiedPrefix: Int64
     var priority: Int
     var wanted: Bool { priority > 0 }
+}
+
+nonisolated struct ReviewContents: Sendable {
+    let name: String
+    let trust: TrustState
+    let reason: TrustReason
+    let detail: String
 }
 
 nonisolated struct EngineError: LocalizedError, Sendable {
@@ -88,6 +100,10 @@ nonisolated extension TransferSnapshot {
         paused = s.paused
         hasMetadata = s.has_metadata
         sequential = s.sequential
+        queued = s.queued
+        rateLimited = s.rate_limited
+        storageMissing = s.storage_missing
+        nextFile = s.next_file >= 0 ? Int(s.next_file) : nil
         gated = s.gated
         progress = Double(s.progress)
         totalWanted = s.total_wanted
@@ -125,13 +141,15 @@ nonisolated final class Engine: @unchecked Sendable {
     static var libtorrentVersion: String { String(cString: shoal_version()) }
 
     /// Calls `onUpdate` on the engine queue roughly every `interval` seconds with fresh snapshots.
-    func start(interval: TimeInterval = 1, onUpdate: @escaping @Sendable ([TransferSnapshot]) -> Void) {
+    func start(interval: TimeInterval = 1, onUpdate: @escaping @Sendable ([TransferSnapshot], [TransferSnapshot]) -> Void) {
         queue.async { [self] in
             let t = DispatchSource.makeTimerSource(queue: queue)
             t.schedule(deadline: .now(), repeating: interval, leeway: .milliseconds(100))
             t.setEventHandler { [weak self] in
                 guard let self, let snaps = self.pollAndList() else { return }
-                onUpdate(snaps)
+                guard let session else { return }
+                let completed = snaps.filter { shoal_take_download_completions(session, $0.id) > 0 && $0.trust != .blocked }
+                onUpdate(snaps, completed)
             }
             timer = t
             t.resume()
@@ -191,14 +209,88 @@ nonisolated final class Engine: @unchecked Sendable {
             guard n > 0 else { return [] }
             var out = [shoal_file](repeating: shoal_file(), count: n)
             let got = out.withUnsafeMutableBufferPointer { Int(shoal_files(s, id, $0.baseAddress, Int32(n))) }
-            return out.prefix(min(got, n)).enumerated().map { i, f in
-                FileSnapshot(id: i, path: string(f.path), size: f.size, done: f.done, priority: Int(f.priority))
-            }
+            return out.prefix(max(0, min(got, n))).map(FileSnapshot.init)
         }) ?? []
+    }
+
+    func prepare(_ token: UInt64, source: String, magnet: Bool) async throws {
+        try await perform { session in
+            var message = [CChar](repeating: 0, count: 512)
+            guard shoal_prepare(session, token, source, magnet, &message, message.count) == 0 else {
+                throw EngineError(buffer: message)
+            }
+        }
+    }
+
+    func manifest(_ token: UInt64) async throws -> [FileSnapshot] {
+        try await perform { session in
+            var message = [CChar](repeating: 0, count: 512)
+            let n = shoal_manifest(session, token, nil, 0, &message, message.count)
+            guard n >= 0 else { throw EngineError(buffer: message) }
+            guard n > 0 else { return [] }
+            var files = [shoal_file](repeating: shoal_file(), count: Int(n))
+            guard shoal_manifest(session, token, &files, n, &message, message.count) == n else {
+                throw EngineError(buffer: message)
+            }
+            return files.map(FileSnapshot.init)
+        }
+    }
+
+    func reviewContents(_ token: UInt64) async throws -> ReviewContents {
+        try await perform { session in
+            var contents = shoal_contents()
+            var message = [CChar](repeating: 0, count: 512)
+            guard shoal_review_contents(session, token, &contents, &message, message.count) == 0 else {
+                throw EngineError(buffer: message)
+            }
+            return ReviewContents(name: string(contents.name),
+                                  trust: TrustState(rawValue: Int(contents.trust)) ?? .pending,
+                                  reason: TrustReason(rawValue: Int(contents.reason)) ?? .none,
+                                  detail: string(contents.detail))
+        }
+    }
+
+    func importExisting(_ source: URL, folder: URL) async throws -> String {
+        try await perform { session in
+            var id = [CChar](repeating: 0, count: 65)
+            var message = [CChar](repeating: 0, count: 512)
+            guard shoal_import_existing(session, source.path, folder.path, &id, &message, message.count) == 0 else {
+                throw EngineError(buffer: message)
+            }
+            return String(decoding: id.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        }
+    }
+
+    func startSelected(_ token: UInt64, folder: URL, indices: Set<Int>) async throws -> String {
+        try await perform { session in
+            var id = [CChar](repeating: 0, count: 65)
+            var message = [CChar](repeating: 0, count: 512)
+            let files = indices.sorted().map(Int32.init)
+            guard shoal_start_selected(session, token, folder.path, files, Int32(files.count), &id, &message, message.count) == 0 else {
+                throw EngineError(buffer: message)
+            }
+            return String(decoding: id.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        }
+    }
+
+    func cancelReview(_ token: UInt64) { fire { shoal_cancel_review($0, token) } }
+    func recheck(_ id: String, folder: URL) async throws {
+        try await perform { session in
+            var message = [CChar](repeating: 0, count: 512)
+            guard shoal_recheck_folder(session, id, folder.path, &message, message.count) == 0 else {
+                throw EngineError(buffer: message)
+            }
+        }
+    }
+
+    func downloadNext(_ id: String, file: Int?) async -> Bool {
+        (try? await perform { shoal_download_next($0, id, Int32(file ?? -1)) }) ?? false
     }
 
     func pause(_ id: String) { fire { shoal_pause($0, id) } }
     func resume(_ id: String) { fire { shoal_resume($0, id) } }
+    func moveToFront(_ id: String) { fire { shoal_move_to_front($0, id) } }
+    func refreshPeers(_ id: String) { fire { shoal_refresh_peers($0, id) } }
     func remove(_ id: String, deleteFiles: Bool) { fire { shoal_remove($0, id, deleteFiles) } }
     func setFilePriority(_ id: String, file: Int, priority: Int) { fire { shoal_set_file_priority($0, id, Int32(file), Int32(priority)) } }
     func setSequential(_ id: String, _ on: Bool) { fire { shoal_set_sequential($0, id, on) } }
@@ -214,5 +306,21 @@ nonisolated final class Engine: @unchecked Sendable {
             if let session { shoal_session_destroy(session, Int32(timeout * 1000)) }
             session = nil
         }
+    }
+}
+
+nonisolated extension FileSnapshot {
+    init(_ file: shoal_file) {
+        self.init(id: Int(file.index), path: string(file.path), size: file.size, done: file.done,
+                  verifiedPrefix: file.verified_prefix, priority: Int(file.priority))
+    }
+    var isVideo: Bool {
+        ["mp4", "mkv", "mov", "m4v", "avi", "webm", "ts", "m2ts", "mpg", "mpeg", "wmv"].contains((path as NSString).pathExtension.lowercased())
+    }
+    var playbackBuffer: Int64 { min(size, 8 * 1024 * 1024) }
+}
+nonisolated extension EngineError {
+    init(buffer: [CChar]) {
+        self.init(message: String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self))
     }
 }

@@ -1,0 +1,36 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag matches the app version
+        run: |
+          version="$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' project.yml | head -1)"
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME doesn't match MARKETING_VERSION $version in project.yml"; exit 1; }
+      - name: Install build tools
+        run: brew install cmake ninja boost pkg-config xcodegen uv
+      - name: Cache static libtorrent and OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: build/deps
+          key: deps-${{ hashFiles('scripts/build-deps.sh') }}
+      - name: Build the disk image
+        run: ./scripts/make-dmg.sh
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=""
+          if [ -f CHANGELOG.md ]; then
+            notes="$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md)"
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/*.dmg --title "Shoal ${GITHUB_REF_NAME#v}" --notes "${notes:-Shoal ${GITHUB_REF_NAME#v}}"

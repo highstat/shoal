@@ -4,11 +4,21 @@
 
 <p align="center">A native BitTorrent client for the Mac that checks what's inside a torrent before it downloads anything.</p>
 
-Shoal is early. It downloads, shares, resumes after a restart and blocks fake torrents, but there is no release build yet (see [Status](#status)). The design is a first pass and will change.
+Shoal is early: it downloads, shares, resumes after a restart and blocks fake torrents. See [Status](#status) for what is missing.
+
+## Download
+
+Get `Shoal.dmg` from the [latest release](../../releases/latest), open it and drag Shoal to Applications. It runs on macOS 14 or later, on Apple silicon and Intel.
+
+Shoal isn't notarized by Apple yet, so the first launch is blocked. Open System Settings › Privacy & Security and click Open Anyway next to the Shoal message. macOS remembers the choice.
 
 ## What it does
 
-Every download is drawn as a metro line, from Added through Contents checked and Connected to Ready, with the train showing where it is and the time left on the right. Torrents are grouped into numbered lines by what they hold: films, series, apps and systems, music.
+The queue shows the filename, progress, time left and one action. Open Details (⌘I) for the route, file list and connection diagnostics. With a stalled transfer, the row reports what the engine knows about its peers, queue and rate limit.
+
+Before starting a torrent, choose the files and destination. The sheet compares the selected size with space on that volume. Use Existing Files points Shoal at a previous download and verifies its pieces. The same command in Details can reconnect an existing transfer after moving its folder.
+
+Download Next temporarily prioritizes one selected file. The priority survives a restart and returns to normal on completion or cancellation. Watch opens the selected video in its default player. During download, the button requires a verified starting buffer and a video that macOS can already read.
 
 Before any data is downloaded, Shoal reads the torrent's file list and stops it if something looks wrong:
 
@@ -25,6 +35,7 @@ The rest is what you'd expect from a Mac app:
 - choosing which files to download, and downloading in order so you can watch while it downloads
 - pause, resume, remove with or without the files, and show in Finder
 - picking up where it left off after a restart
+- macOS notifications when the selected files finish downloading, configurable in Settings
 - a menu bar item that shows when everything will be ready
 - speed limits, and making Shoal the default app for magnet links and `.torrent` files
 - English and Russian, following the system language
@@ -42,7 +53,9 @@ make run
 
 `make project` writes `Config/Libtorrent.xcconfig` from `pkg-config`, so the C++ wrapper is compiled with exactly the defines Homebrew's libtorrent was built with, then generates the Xcode project from `project.yml`. Open `Shoal.xcodeproj` after that if you prefer Xcode.
 
-`make smoke` builds `shoal-cli` and downloads 15 MB of Big Buck Bunny through the engine, then deletes it.
+`make dmg` builds a release: `scripts/build-deps.sh` compiles OpenSSL and libtorrent as static universal libraries (a few minutes the first time, then cached in `build/deps`), the app is built for arm64 and x86_64 and checked to load nothing outside the system, and the result is packed into `dist/Shoal-<version>.dmg`. It needs `brew install cmake ninja boost` and [uv](https://docs.astral.sh/uv/) or pipx. Pushing a `v<version>` tag builds the same disk image on GitHub and publishes a release.
+
+`make smoke` builds `shoal-cli` and downloads 15 MB of Big Buck Bunny through the engine, then deletes it. `make test-review` uses a local seed to check file selection, priority restoration, magnet review, and repair of partially matching files.
 
 ## How it's put together
 
@@ -62,10 +75,9 @@ Working: the engine, the contents check, the main window, the inspector, the men
 
 Not done yet:
 
-- Release builds. The current build links Homebrew's libtorrent, Boost and OpenSSL dynamically from `/opt/homebrew`, for Apple silicon only, so it won't run on a Mac without them. A release needs libtorrent and OpenSSL built statically for both architectures. Until then there is no DMG.
+- Notarization. Releases are ad-hoc signed, so macOS asks to allow the first launch.
 - Rules from the plan: pause on battery, slow down during calls, only through VPN.
-- Notifications, feeds, Shortcuts, widgets, Spotlight and a Quick Look preview for `.torrent` files.
-- Dark mode tuning and the rest of the visual design.
+- Feeds, Shortcuts, widgets and Spotlight.
 
 ## Credits
 
@@ -73,4 +85,4 @@ Shoal is built on [libtorrent](https://www.libtorrent.org) by Arvid Norberg (BSD
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Shoal’s original code is MIT licensed. See [LICENSE](LICENSE).

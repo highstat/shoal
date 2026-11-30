@@ -140,9 +140,39 @@ struct shoal_session {
     fs::path dir;
     std::map<std::string, lt::torrent_handle> handles;
     std::map<std::string, lt::torrent_status> status;
+    std::map<lt::torrent_handle, std::string> ids;
+    std::string stable_id(lt::torrent_handle const &h, lt::info_hash_t const &hashes) const {
+        auto it = ids.find(h);
+        return it == ids.end() ? id_of(hashes) : it->second;
+    }
     std::map<std::string, Trust> trust;
     std::map<std::string, std::string> errors;
+    struct Draft {
+        uint64_t token;
+        lt::add_torrent_params params;
+        std::unique_ptr<lt::session> metadata_session;
+        lt::torrent_handle magnet;
+    };
+    std::unique_ptr<Draft> draft;
+    struct Boost { int file; int original; };
+    std::map<std::string, Boost> next;
+    std::set<lt::torrent_handle> received_piece;
+    std::map<lt::torrent_handle, unsigned> pending_completions;
+    int download_limit = 0;
+    std::set<std::string> relocating;
     int pending_resume = 0;
+
+    fs::path boost_path(std::string const &id) const { return dir / "resume" / (id + ".next"); }
+    void clear_boost(std::string const &id, lt::torrent_handle const &h) {
+        auto it = next.find(id);
+        if (it == next.end()) return;
+        h.file_priority(lt::file_index_t(it->second.file), lt::download_priority_t(it->second.original));
+        h.clear_piece_deadlines();
+        next.erase(it);
+        std::error_code ec;
+        fs::remove(boost_path(id), ec);
+        request_resume(h);
+    }
 
     fs::path resume_path(std::string const &id) const { return dir / "resume" / (id + ".resume"); }
 
@@ -166,17 +196,28 @@ struct shoal_session {
         Trust r = check_contents(*ti);
         t.state = r.state; t.reason = r.reason; t.detail = r.detail;
         if (r.state == SHOAL_TRUST_BLOCKED) {
-            std::vector<lt::download_priority_t> none(ti->num_files(), lt::dont_download);
-            h.prioritize_files(none);
+            h.unset_flags(lt::torrent_flags::auto_managed);
+            h.set_flags(lt::torrent_flags::upload_mode);
             h.pause();
         } else {
+            if (h.flags() & lt::torrent_flags::upload_mode && !(h.flags() & lt::torrent_flags::paused))
+                h.set_flags(lt::torrent_flags::auto_managed);
             h.unset_flags(lt::torrent_flags::upload_mode);
         }
     }
 
     void track(lt::torrent_handle const &h) {
-        std::string id = id_of(h.info_hashes());
+        std::string id = stable_id(h, h.info_hashes());
+        if (handles.count(id)) return;
+        ids[h] = id;
         handles[id] = h;
+        Boost b;
+        auto ti = h.torrent_file();
+        if (ti && std::ifstream(boost_path(id)) >> b.file >> b.original &&
+            b.file >= 0 && b.file < ti->num_files() && b.original >= 0 && b.original < 7) {
+            next[id] = b;
+            h.file_priority(lt::file_index_t(b.file), lt::top_priority);
+        }
         status[id] = h.status();
         if (!trust.count(id)) trust[id] = Trust{};
         if (h.torrent_file()) apply_trust(id, h);
@@ -190,29 +231,55 @@ struct shoal_session {
                 if (ta->error) continue;
                 track(ta->handle);
             } else if (auto *su = lt::alert_cast<lt::state_update_alert>(a)) {
-                for (auto const &st : su->status) status[id_of(st.info_hashes)] = st;
+                for (auto const &st : su->status) {
+                    auto it = ids.find(st.handle);
+                    if (it != ids.end()) status[it->second] = st;
+                }
             } else if (auto *mr = lt::alert_cast<lt::metadata_received_alert>(a)) {
-                std::string id = id_of(mr->handle.info_hashes());
+                std::string id = stable_id(mr->handle, mr->handle.info_hashes());
                 apply_trust(id, mr->handle);
                 request_resume(mr->handle);
+            } else if (auto *piece = lt::alert_cast<lt::piece_finished_alert>(a)) {
+                received_piece.insert(piece->handle);
+            } else if (auto *change = lt::alert_cast<lt::state_changed_alert>(a)) {
+                // Disk verification also emits piece alerts. Discard those on every
+                // state boundary and only announce a finish reached from downloading.
+                bool had_piece = received_piece.erase(change->handle) != 0;
+                if (had_piece && change->prev_state == lt::torrent_status::downloading &&
+                    change->state == lt::torrent_status::finished)
+                    ++pending_completions[change->handle];
             } else if (auto *tf = lt::alert_cast<lt::torrent_finished_alert>(a)) {
                 request_resume(tf->handle);
             } else if (auto *sr = lt::alert_cast<lt::save_resume_data_alert>(a)) {
                 pending_resume--;
-                std::string id = id_of(sr->params.info_hashes);
+                auto it = ids.find(sr->handle);
+                if (it == ids.end()) continue;
+                auto const &id = it->second;
                 fs::create_directories(dir / "resume");
                 write_file(resume_path(id), lt::write_resume_data_buf(sr->params));
             } else if (lt::alert_cast<lt::save_resume_data_failed_alert>(a)) {
                 pending_resume--;
             } else if (auto *rm = lt::alert_cast<lt::torrent_removed_alert>(a)) {
-                std::string id = id_of(rm->info_hashes);
+                std::string id = stable_id(rm->handle, rm->info_hashes);
+                ids.erase(rm->handle);
                 handles.erase(id); status.erase(id); trust.erase(id); errors.erase(id);
                 std::error_code ec;
                 fs::remove(resume_path(id), ec);
+                fs::remove(boost_path(id), ec);
+                next.erase(id); relocating.erase(id); pending_completions.erase(rm->handle); received_piece.erase(rm->handle);
+            } else if (auto *moved = lt::alert_cast<lt::storage_moved_alert>(a)) {
+                auto id = stable_id(moved->handle, moved->handle.info_hashes());
+                relocating.erase(id);
+                errors.erase(id);
+                request_resume(moved->handle);
+            } else if (auto *failed = lt::alert_cast<lt::storage_moved_failed_alert>(a)) {
+                auto id = stable_id(failed->handle, failed->handle.info_hashes());
+                relocating.erase(id);
+                errors[id] = failed->error.message();
             } else if (auto *te = lt::alert_cast<lt::torrent_error_alert>(a)) {
-                errors[id_of(te->handle.info_hashes())] = te->error.message();
+                errors[stable_id(te->handle, te->handle.info_hashes())] = te->error.message();
             } else if (auto *fe = lt::alert_cast<lt::file_error_alert>(a)) {
-                errors[id_of(fe->handle.info_hashes())] = fe->error.message() + " (" + fe->filename() + ")";
+                errors[stable_id(fe->handle, fe->handle.info_hashes())] = fe->error.message() + " (" + fe->filename() + ")";
             }
         }
     }
@@ -236,7 +303,7 @@ shoal_session *shoal_session_create(const char *state_dir, int listen_port, cons
     sp.set_str(lt::settings_pack::listen_interfaces, "0.0.0.0:" + port + ",[::]:" + port);
     sp.set_str(lt::settings_pack::user_agent, user_agent ? user_agent : "Shoal");
     sp.set_str(lt::settings_pack::peer_fingerprint, lt::generate_fingerprint("SH", 0, 1));
-    sp.set_int(lt::settings_pack::alert_mask, lt::alert_category::status | lt::alert_category::error | lt::alert_category::storage);
+    sp.set_int(lt::settings_pack::alert_mask, lt::alert_category::status | lt::alert_category::error | lt::alert_category::storage | lt::alert_category::piece_progress);
     sp.set_bool(lt::settings_pack::enable_dht, true);
     sp.set_bool(lt::settings_pack::enable_lsd, true);
     sp.set_bool(lt::settings_pack::enable_upnp, true);
@@ -279,7 +346,7 @@ static int add_params(shoal_session *s, lt::add_torrent_params atp, const char *
     atp.flags |= lt::torrent_flags::upload_mode;
     atp.flags &= ~lt::torrent_flags::paused;
     atp.flags &= ~lt::torrent_flags::auto_managed;
-    atp.flags |= lt::torrent_flags::auto_managed;
+    atp.flags |= lt::torrent_flags::duplicate_is_error;
     std::string id = id_of(atp.info_hashes.has_v1() || atp.info_hashes.has_v2() ? atp.info_hashes : (atp.ti ? atp.ti->info_hashes() : atp.info_hashes));
     if (s->handles.count(id)) { set_err(err, err_len, "This torrent is already in the list."); copy_str(out_id, 65, id); return -1; }
     lt::error_code ec;
@@ -308,9 +375,213 @@ int shoal_add_torrent_file(shoal_session *s, const char *path, const char *save_
     }
 }
 
+void shoal_cancel_review(shoal_session *s, uint64_t token) {
+    if (s->draft && s->draft->token == token) s->draft.reset();
+}
+
+int shoal_prepare(shoal_session *s, uint64_t token, const char *source, bool magnet, char *err, size_t len) {
+    try {
+        auto draft = std::make_unique<shoal_session::Draft>();
+        draft->token = token;
+        if (magnet) {
+            lt::error_code ec;
+            draft->params = lt::parse_magnet_uri(source, ec);
+            if (ec) throw std::runtime_error(ec.message());
+            auto request = draft->params;
+            request.flags |= lt::torrent_flags::upload_mode | lt::torrent_flags::default_dont_download;
+            request.flags &= ~(lt::torrent_flags::auto_managed | lt::torrent_flags::paused);
+            request.save_path = (s->dir / "metadata").string();
+            auto params = s->ses->session_state(lt::session_handle::save_dht_state);
+            params.settings.set_str(lt::settings_pack::listen_interfaces, "0.0.0.0:0,[::]:0");
+            params.settings.set_bool(lt::settings_pack::enable_upnp, false);
+            params.settings.set_bool(lt::settings_pack::enable_natpmp, false);
+            draft->metadata_session = std::make_unique<lt::session>(std::move(params));
+            draft->magnet = draft->metadata_session->add_torrent(std::move(request), ec);
+            if (ec) throw std::runtime_error(ec.message());
+        } else {
+            draft->params = lt::load_torrent_file(source);
+        }
+        s->draft = std::move(draft);
+        return 0;
+    } catch (std::exception const &e) { set_err(err, len, e.what()); return -1; }
+}
+
+int shoal_manifest(shoal_session *s, uint64_t token, shoal_file *out, int max, char *err, size_t len) {
+    if (!s->draft || s->draft->token != token) { set_err(err, len, "Review expired."); return -1; }
+    auto &d = *s->draft;
+    if (!d.params.ti) {
+        auto status = d.magnet.status();
+        if (status.errc) { set_err(err, len, status.errc.message()); return -1; }
+        if (!status.has_metadata) return 0;
+        d.params.ti = std::make_shared<lt::torrent_info>(*d.magnet.torrent_file());
+        d.params.info_hashes = d.params.ti->info_hashes();
+    }
+    auto const &layout = d.params.ti->layout();
+    int count = 0;
+    for (auto i : layout.file_range()) {
+        if (layout.pad_file_at(i)) continue;
+        auto path = layout.file_path(i);
+        if (path.empty() || path.size() >= sizeof(shoal_file::path) || fs::path(path).is_absolute() ||
+            layout.file_flags(i) & lt::file_storage::flag_symlink) {
+            set_err(err, len, "Unsupported file path in torrent."); return -1;
+        }
+        if (count < max) {
+            auto &f = out[count];
+            f = {};
+            f.index = int(i);
+            copy_str(f.path, sizeof f.path, path);
+            f.size = layout.file_size(i);
+            f.priority = 4;
+        }
+        ++count;
+    }
+    if (!count) { set_err(err, len, "The torrent has no files."); return -1; }
+    return count;
+}
+
+int shoal_review_contents(shoal_session *s, uint64_t token, shoal_contents *out, char *err, size_t len) {
+    if (!s->draft || s->draft->token != token || !s->draft->params.ti || !out) {
+        set_err(err, len, "The file list is not ready."); return -1;
+    }
+    auto const &info = *s->draft->params.ti;
+    auto result = check_contents(info);
+    *out = {};
+    copy_str(out->name, sizeof out->name, info.name());
+    copy_str(out->detail, sizeof out->detail, result.detail);
+    out->trust = result.state;
+    out->reason = result.reason;
+    return 0;
+}
+
+static fs::path checked_destination(fs::path const &root, lt::file_storage const &layout, lt::file_index_t index) {
+    auto relative = fs::path(layout.file_path(index)).lexically_normal();
+    if (relative.empty() || relative.is_absolute() || *relative.begin() == ".." ||
+        layout.file_flags(index) & lt::file_storage::flag_symlink)
+        throw std::runtime_error("The torrent layout includes an unsafe path or symbolic link.");
+    auto dest = root / relative;
+    if (dest == root || fs::weakly_canonical(dest) != dest)
+        throw std::runtime_error("The torrent layout includes an unsafe path or symbolic link.");
+    return dest;
+}
+
+int shoal_import_existing(shoal_session *s, const char *path, const char *folder, char id[65], char *err, size_t len) {
+    try {
+        auto params = lt::load_torrent_file(path);
+        auto const &layout = params.ti->layout();
+        auto root = fs::canonical(folder);
+        if (!fs::is_directory(root)) throw std::runtime_error("Choose an available folder.");
+        auto findings = check_contents(*params.ti);
+        if (findings.state != SHOAL_TRUST_OK)
+            throw std::runtime_error("Review this torrent in Shoal before adding it.");
+        for (auto index : layout.file_range()) {
+            auto dest = checked_destination(root, layout, index);
+            if (layout.pad_file_at(index) || layout.file_size(index) == 0) continue;
+            if (!fs::is_regular_file(dest) || fs::file_size(dest) != std::uintmax_t(layout.file_size(index)))
+                throw std::runtime_error("Some files are missing or have a different size.");
+        }
+        // Verify the existing data through libtorrent. Stop before requesting or seeding payload.
+        params.flags |= lt::torrent_flags::stop_when_ready;
+        return add_params(s, std::move(params), root.c_str(), id, err, len);
+    } catch (std::exception const &e) { set_err(err, len, e.what()); return -1; }
+}
+
+int shoal_start_selected(shoal_session *s, uint64_t token, const char *folder, const int *files,
+                         int count, char id[65], char *err, size_t len) {
+    if (!s->draft || s->draft->token != token || !s->draft->params.ti || !files || count < 1) {
+        set_err(err, len, "Select at least one file."); return -1;
+    }
+    try {
+        auto params = s->draft->params;
+        auto const &layout = params.ti->layout();
+        params.file_priorities.assign(layout.num_files(), lt::dont_download);
+        auto root = fs::canonical(folder);
+        if (!fs::is_directory(root)) throw std::runtime_error("Choose an available folder.");
+        for (auto index : layout.file_range()) checked_destination(root, layout, index);
+        for (int n = 0; n < count; ++n) {
+            if (files[n] < 0 || files[n] >= layout.num_files() || layout.pad_file_at(lt::file_index_t(files[n])))
+                throw std::runtime_error("Invalid file selection.");
+            params.file_priorities[files[n]] = lt::default_priority;
+        }
+        // A fresh add, without resume data or seed_mode, hashes existing files here.
+        int result = add_params(s, std::move(params), root.c_str(), id, err, len);
+        if (result == 0) s->draft.reset();
+        return result;
+    } catch (std::exception const &e) { set_err(err, len, e.what()); return -1; }
+}
+
+int shoal_recheck_folder(shoal_session *s, const char *id, const char *folder, char *err, size_t len) {
+    auto h = s->find(id);
+    if (!h.is_valid() || s->trust[id].state == SHOAL_TRUST_BLOCKED || s->relocating.count(id)) {
+        set_err(err, len, "Cannot change the folder for this transfer."); return -1;
+    }
+    try {
+        auto ti = h.torrent_file();
+        if (!ti) throw std::runtime_error("Waiting for the file list.");
+        auto root = fs::canonical(folder);
+        if (!fs::is_directory(root)) throw std::runtime_error("Choose an available folder.");
+        for (auto i : ti->layout().file_range()) {
+            fs::path path = ti->layout().file_path(i);
+            if (path.is_absolute() || *path.begin() == ".." ||
+                fs::weakly_canonical(root / path) != root / path ||
+                ti->layout().file_flags(i) & lt::file_storage::flag_symlink)
+                throw std::runtime_error("Unsafe file path in destination.");
+        }
+        s->handle_alerts();
+        s->received_piece.erase(h);
+        if (fs::path(h.status(lt::torrent_handle::query_save_path).save_path).lexically_normal() == root)
+            h.force_recheck();
+        else {
+            s->relocating.insert(id);
+            h.move_storage(root.string(), lt::move_flags_t::reset_save_path);
+        }
+        return 0;
+    } catch (std::exception const &e) { set_err(err, len, e.what()); return -1; }
+}
+
+bool shoal_download_next(shoal_session *s, const char *id, int file) {
+    auto h = s->find(id);
+    if (!h.is_valid() || s->trust[id].state == SHOAL_TRUST_BLOCKED) return false;
+    if (file == -1) { s->clear_boost(id, h); return true; }
+    auto ti = h.torrent_file();
+    if (!ti || file < 0 || file >= ti->num_files()) return false;
+    lt::file_index_t index(file);
+    auto const &layout = ti->layout();
+    auto size = layout.file_size(index);
+    auto progress = h.file_progress(lt::torrent_handle::piece_granularity);
+    if (layout.pad_file_at(index) || !size || file >= int(progress.size()) || progress[file] >= size) return false;
+    if (s->next.count(id) && s->next.at(id).file == file) return true;
+    int original = static_cast<int>(static_cast<uint8_t>(h.file_priority(index)));
+    if (original == 0) return false;
+    s->clear_boost(id, h);
+    auto record = std::to_string(file) + " " + std::to_string(original);
+    if (!write_file(s->boost_path(id), {record.begin(), record.end()})) return false;
+    s->next[id] = {file, original};
+    h.file_priority(index, lt::top_priority);
+    auto first = layout.map_file(index, 0, 1).piece;
+    auto last = layout.map_file(index, std::min<int64_t>(size, 8 * 1024 * 1024) - 1, 1).piece;
+    for (int p = int(first); p <= int(last); ++p) h.set_piece_deadline(lt::piece_index_t(p), (p - int(first) + 1) * 100);
+    s->request_resume(h);
+    return true;
+}
+
 void shoal_poll(shoal_session *s) {
     s->ses->post_torrent_updates();
     s->handle_alerts();
+    for (auto it = s->next.begin(); it != s->next.end();) {
+        auto [id, boost] = *it++;
+        auto h = s->find(id.c_str());
+        if (!h.is_valid()) continue;
+        auto ti = h.torrent_file();
+        if (!ti) continue;
+        auto progress = h.file_progress(lt::torrent_handle::piece_granularity);
+        if (boost.file < int(progress.size()) && progress[boost.file] == ti->layout().file_size(lt::file_index_t(boost.file)))
+            s->clear_boost(id, h);
+    }
+}
+
+unsigned shoal_take_download_completions(shoal_session *s, const char *id) {
+    auto event = s->pending_completions.extract(s->find(id));
+    return event.empty() ? 0 : event.mapped();
 }
 
 int shoal_list(shoal_session *s, shoal_status *out, int max) {
@@ -326,6 +597,11 @@ int shoal_list(shoal_session *s, shoal_status *out, int max) {
         auto er = s->errors.find(kv.first);
         std::string msg = er != s->errors.end() ? er->second : (st.errc ? st.errc.message() : "");
         copy_str(o.error, sizeof o.error, msg);
+        if (!msg.empty() && !st.save_path.empty()) {
+            std::error_code disk_error;
+            auto exists = fs::exists(st.save_path, disk_error);
+            o.storage_missing = !exists && !disk_error;
+        }
         switch (st.state) {
             case lt::torrent_status::downloading_metadata: o.state = SHOAL_STATE_METADATA; break;
             case lt::torrent_status::downloading: o.state = SHOAL_STATE_DOWNLOADING; break;
@@ -338,7 +614,11 @@ int shoal_list(shoal_session *s, shoal_status *out, int max) {
             o.trust = tr->second.state; o.reason = tr->second.reason;
             copy_str(o.trust_detail, sizeof o.trust_detail, tr->second.detail);
         }
-        o.paused = bool(st.flags & lt::torrent_flags::paused);
+        if (s->relocating.count(kv.first)) o.state = SHOAL_STATE_CHECKING;
+        o.queued = bool(st.flags & lt::torrent_flags::paused) && bool(st.flags & lt::torrent_flags::auto_managed);
+        o.paused = bool(st.flags & lt::torrent_flags::paused) && !o.queued;
+        o.next_file = s->next.count(kv.first) ? s->next.at(kv.first).file : -1;
+        o.rate_limited = false;
         o.sequential = bool(st.flags & lt::torrent_flags::sequential_download);
         o.gated = bool(st.flags & lt::torrent_flags::upload_mode);
         o.has_metadata = st.has_metadata;
@@ -359,6 +639,10 @@ int shoal_list(shoal_session *s, shoal_status *out, int max) {
         o.queue_position = static_cast<int>(st.queue_position);
         i++;
     }
+    int64_t total_rate = 0;
+    for (auto const &entry : s->status) total_rate += entry.second.download_payload_rate;
+    for (int j = 0; j < std::min(i, max); ++j)
+        out[j].rate_limited = s->download_limit > 0 && total_rate >= s->download_limit;
     return (int)s->status.size();
 }
 
@@ -368,9 +652,10 @@ int shoal_files(shoal_session *s, const char *id, shoal_file *out, int max) {
     auto ti = h.torrent_file();
     if (!ti) return -1;
     auto const &files = ti->layout();
-    std::vector<std::int64_t> progress;
-    h.file_progress(progress, lt::torrent_handle::piece_granularity);
+    if (!out) return int(files.num_files()); // upper bound including pad files
+    auto progress = h.file_progress(lt::torrent_handle::piece_granularity);
     auto prios = h.get_file_priorities();
+    auto pieces = h.status(lt::torrent_handle::query_pieces).pieces;
     int n = 0;
     for (lt::file_index_t i : files.file_range()) {
         if (files.pad_file_at(i)) continue;
@@ -379,6 +664,18 @@ int shoal_files(shoal_session *s, const char *id, shoal_file *out, int max) {
             copy_str(f.path, sizeof f.path, files.file_path(i));
             f.size = files.file_size(i);
             int idx = static_cast<int>(i);
+            f.index = idx;
+            f.verified_prefix = 0;
+            if (f.size > 0) {
+                auto start = files.file_offset(i);
+                auto target = std::min<int64_t>(f.size, 8 * 1024 * 1024);
+                while (f.verified_prefix < target) {
+                    auto offset = start + f.verified_prefix;
+                    lt::piece_index_t piece(int(offset / ti->piece_length()));
+                    if (int(piece) >= pieces.size() || !pieces[piece]) break;
+                    f.verified_prefix += std::min<int64_t>(target - f.verified_prefix, ti->piece_length() - offset % ti->piece_length());
+                }
+            }
             f.done = idx < (int)progress.size() ? progress[idx] : 0;
             f.priority = idx < (int)prios.size() ? static_cast<int>(static_cast<std::uint8_t>(prios[idx])) : 4;
         }
@@ -395,12 +692,26 @@ void shoal_pause(shoal_session *s, const char *id) {
     s->request_resume(h);
 }
 
+void shoal_move_to_front(shoal_session *s, const char *id) {
+    auto h = s->find(id);
+    if (h.is_valid() && s->trust[id].state != SHOAL_TRUST_BLOCKED) h.queue_position_top();
+}
+
+void shoal_refresh_peers(shoal_session *s, const char *id) {
+    auto h = s->find(id);
+    if (!h.is_valid() || s->trust[id].state == SHOAL_TRUST_BLOCKED) return;
+    h.force_reannounce();
+    auto ti = h.torrent_file();
+    if (!ti || !ti->priv()) h.force_dht_announce();
+}
+
 void shoal_resume(shoal_session *s, const char *id) {
     auto h = s->find(id);
     if (!h.is_valid()) return;
     auto tr = s->trust.find(id);
     if (tr != s->trust.end() && tr->second.state == SHOAL_TRUST_BLOCKED && !tr->second.overridden) return;
-    h.set_flags(lt::torrent_flags::auto_managed);
+    if (!(h.flags() & lt::torrent_flags::upload_mode)) h.set_flags(lt::torrent_flags::auto_managed);
+    if (s->errors.erase(id) || h.status().errc) h.clear_error();
     h.resume();
 }
 
@@ -413,6 +724,13 @@ void shoal_remove(shoal_session *s, const char *id, bool delete_files) {
 void shoal_set_file_priority(shoal_session *s, const char *id, int file_index, int priority) {
     auto h = s->find(id);
     if (!h.is_valid()) return;
+    auto ti = h.torrent_file();
+    if (!ti || file_index < 0 || file_index >= ti->num_files() || s->trust[id].state == SHOAL_TRUST_BLOCKED) return;
+    if (priority == 0) {
+        s->handle_alerts();
+        s->received_piece.erase(h);
+    }
+    if (s->next.count(id) && s->next.at(id).file == file_index) s->clear_boost(id, h);
     h.file_priority(lt::file_index_t(file_index), lt::download_priority_t(static_cast<std::uint8_t>(std::clamp(priority, 0, 7))));
     s->request_resume(h);
 }
@@ -430,9 +748,11 @@ void shoal_override_trust(shoal_session *s, const char *id) {
     Trust &t = s->trust[id];
     t.overridden = true;
     t.state = SHOAL_TRUST_OK;
-    if (auto ti = h.torrent_file()) {
-        std::vector<lt::download_priority_t> all(ti->num_files(), lt::default_priority);
-        h.prioritize_files(all);
+    // Older blocked sessions used zero priorities for every file.
+    auto priorities = h.get_file_priorities();
+    if (!priorities.empty() && std::all_of(priorities.begin(), priorities.end(), [](auto p){ return p == lt::dont_download; })) {
+        std::fill(priorities.begin(), priorities.end(), lt::default_priority);
+        h.prioritize_files(priorities);
     }
     h.unset_flags(lt::torrent_flags::upload_mode);
     h.set_flags(lt::torrent_flags::auto_managed);
@@ -440,6 +760,7 @@ void shoal_override_trust(shoal_session *s, const char *id) {
 }
 
 void shoal_set_rate_limits(shoal_session *s, int download, int upload) {
+    s->download_limit = std::max(0, download);
     lt::settings_pack p;
     p.set_int(lt::settings_pack::download_rate_limit, std::max(0, download));
     p.set_int(lt::settings_pack::upload_rate_limit, std::max(0, upload));

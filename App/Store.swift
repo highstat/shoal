@@ -2,11 +2,12 @@
 // Each transfer is its own @Observable object, so an update repaints only that row.
 
 import AppKit
+import AVFoundation
 import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What a torrent mostly contains. Drawn as a numbered metro line.
+/// What a torrent mostly contains.
 enum Kind: Int, CaseIterable, Identifiable {
     case films = 1, series, apps, music, other
     var id: Int { rawValue }
@@ -19,16 +20,15 @@ enum Kind: Int, CaseIterable, Identifiable {
         case .other: "Other"
         }
     }
-    var color: Color {
+    var symbol: String {
         switch self {
-        case .films: Color(red: 0.84, green: 0.15, blue: 0.18)
-        case .series: Color(red: 0.17, green: 0.53, blue: 0.27)
-        case .apps: Color(red: 0.04, green: 0.44, blue: 0.76)
-        case .music: Color(red: 0.54, green: 0.35, blue: 0.21)
-        case .other: Color(red: 0.49, green: 0.23, blue: 0.56)
+        case .films: "film"
+        case .series: "tv"
+        case .apps: "shippingbox"
+        case .music: "music.note"
+        case .other: "doc"
         }
     }
-
     static func classify(name: String, files: [FileSnapshot]) -> Kind {
         let video: Set<String> = ["mkv", "mp4", "avi", "mov", "m4v", "wmv", "webm", "ts", "m2ts", "mpg", "mpeg"]
         let audio: Set<String> = ["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "alac", "ape"]
@@ -60,6 +60,45 @@ final class Transfer: Identifiable {
     var snap: TransferSnapshot
     var kind: Kind?
     var files: [FileSnapshot] = []
+    var preferredVideo: FileSnapshot.ID?
+    var selectedVideo: FileSnapshot.ID?
+    var playable: FileSnapshot.ID?
+    @ObservationIgnored var refreshing = false
+    @ObservationIgnored var lastFileUpdate = Date.distantPast
+    @ObservationIgnored var lastProbe = Date.distantPast
+    @ObservationIgnored var probedFile: Int?
+    var nextChangePending = false
+
+    var video: FileSnapshot? {
+        if let next = selectedVideo ?? snap.nextFile ?? preferredVideo, let target = files.first(where: { $0.id == next && $0.isVideo && $0.wanted }) { return target }
+        return files.filter { $0.wanted && $0.isVideo }.max { $0.size < $1.size }
+    }
+    var issue: TransferIssue? {
+        if snap.trust == .blocked { return nil }
+        if snap.storageMissing { return .destination }
+        if !snap.error.isEmpty { return .engine(snap.error) }
+        if snap.isDone { return nil }
+        if snap.paused { return .paused }
+        if snap.queued { return .queued }
+        if !snap.hasMetadata { return .metadata }
+        if snap.state == .checking { return .checking }
+        if snap.totalWanted == 0 { return .noFiles }
+        guard snap.downloadRate == 0 else { return nil }
+        if snap.rateLimited { return .limited }
+        return snap.peers == 0 ? .peers : .waiting
+    }
+
+    var stallReason: String? { issue?.title }
+
+    var playbackETA: TimeInterval? {
+        guard let video, video.id == snap.nextFile || snap.sequential, video.verifiedPrefix < video.playbackBuffer,
+              snap.downloadRate > 0, !snap.paused, !snap.queued else { return nil }
+        return TimeInterval(video.playbackBuffer - video.verifiedPrefix) / TimeInterval(snap.downloadRate)
+    }
+    var canWatch: Bool {
+        snap.trust != .blocked && !snap.gated && snap.state != .checking && video != nil && video?.id == playable
+    }
+
 
     init(_ snap: TransferSnapshot) {
         id = snap.id
@@ -89,7 +128,12 @@ final class Store {
     var sidebar: SidebarItem = .all
     var search = ""
     var showAdd = false
-    var pendingMagnet = ""
+    var showTransmissionImport = false
+    var playback: PlaybackRequest?
+    var drafts: [ReviewSource] = []
+    var showDetails = false
+    var diagnosticsFor: String?
+    var reopenMain: (() -> Void)?
     var alert: String?
     var downloadFolder: URL {
         didSet { UserDefaults.standard.set(downloadFolder.path, forKey: "downloadFolder") }
@@ -99,7 +143,12 @@ final class Store {
     @ObservationIgnored let engine: Engine
 
     static var stateDirectory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Shoal", isDirectory: true)
+        #if DEBUG
+        if let root = ProcessInfo.processInfo.environment["SHOAL_TEST_ROOT"] {
+            return URL(fileURLWithPath: root).appendingPathComponent("state")
+        }
+        #endif
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Shoal", isDirectory: true)
     }
 
     private init() {
@@ -107,12 +156,20 @@ final class Store {
         let saved = defaults.string(forKey: "downloadFolder")
         downloadFolder = saved.map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        #if DEBUG
+        if let root = ProcessInfo.processInfo.environment["SHOAL_TEST_ROOT"] {
+            downloadFolder = URL(fileURLWithPath: root).appendingPathComponent("downloads")
+        }
+        #endif
         let port = defaults.integer(forKey: "listenPort")
         engine = Engine(stateDirectory: Self.stateDirectory, port: port > 0 ? port : 51413)
         engine.setRateLimits(download: defaults.integer(forKey: "downloadLimitKB") * 1024,
                              upload: defaults.integer(forKey: "uploadLimitKB") * 1024)
-        engine.start { snaps in
-            Task { @MainActor in Store.shared.apply(snaps) }
+        engine.start { snaps, completed in
+            Task { @MainActor in
+                Store.shared.apply(snaps)
+                completed.forEach { DownloadNotifications.shared.finished($0) }
+            }
         }
     }
 
@@ -123,8 +180,12 @@ final class Store {
         var order: [Transfer] = []
         for s in snaps {
             seen.insert(s.id)
+            if !s.isDone && !s.paused && s.trust != .blocked {
+                DownloadNotifications.shared.prepare()
+            }
             if let t = index[s.id] {
                 if t.snap != s { t.snap = s }
+                if let file = s.nextFile { t.preferredVideo = file }
                 order.append(t)
             } else {
                 let t = Transfer(s)
@@ -148,33 +209,46 @@ final class Store {
 
         var t = Totals()
         var latest: TimeInterval = 0
+        var missingETA = false
         for x in order {
             t.downloadRate += x.snap.downloadRate
             t.uploadRate += x.snap.uploadRate
             if x.snap.trust == .blocked { t.blocked += 1 }
             if x.isOnTheMove {
                 t.onTheMove += 1
-                if let eta = x.snap.eta { latest = max(latest, eta) }
+                if let eta = x.snap.eta { latest = max(latest, eta) } else { missingETA = true }
             }
         }
-        if t.onTheMove > 0, latest > 0 { t.readyBy = Date().addingTimeInterval(latest).roundedToMinute }
+        if t.onTheMove > 0, !missingETA, latest > 0 { t.readyBy = Date().addingTimeInterval(latest).roundedToMinute }
         if t != totals { totals = t }
 
-        // Learn what each torrent holds once its file list arrives.
-        for x in order where x.kind == nil && x.snap.hasMetadata {
-            let id = x.id
-            Task {
-                let files = await engine.files(of: id)
-                guard !files.isEmpty, let t = index[id] else { return }
-                t.kind = Kind.classify(name: t.snap.name, files: files)
-                t.files = files
-            }
+        for transfer in order where transfer.snap.hasMetadata && !transfer.refreshing {
+            // A finished transfer refreshes slowly once its video is known to open; until then (for example while
+            // resume data is checked after launch) keep polling so Watch appears without a 15 s wait.
+            let settled = transfer.snap.isDone && transfer.kind != nil && (transfer.video == nil || transfer.playable != nil)
+            let interval: TimeInterval = settled ? 15 : 2
+            guard Date().timeIntervalSince(transfer.lastFileUpdate) >= interval else { continue }
+            transfer.refreshing = true
+            Task { await updateFiles(transfer) }
         }
     }
 
-    func refreshFiles(of id: String) async {
-        let files = await engine.files(of: id)
-        if let t = index[id], t.files != files { t.files = files }
+    private func updateFiles(_ t: Transfer) async {
+        defer { t.refreshing = false; t.lastFileUpdate = Date() }
+        let files = await engine.files(of: t.id)
+        guard index[t.id] === t else { return }
+        if t.files != files { t.files = files }
+        if t.kind == nil && !files.isEmpty { t.kind = Kind.classify(name: t.snap.name, files: files) }
+        guard let video = t.video, video.size > 0, !t.snap.gated, t.snap.trust != .blocked,
+              t.snap.state != .checking, let url = fileURL(video, in: t) else { t.playable = nil; return }
+        if video.done == video.size { t.playable = video.id; return }
+        guard video.verifiedPrefix >= video.playbackBuffer else { t.playable = nil; return }
+        if t.probedFile == video.id && Date().timeIntervalSince(t.lastProbe) < 5 { return }
+        t.probedFile = video.id
+        t.lastProbe = Date()
+        let asset = AVURLAsset(url: url)
+        let playable = (try? await asset.load(.isPlayable)) == true
+        if t.video?.id == video.id { t.playable = playable ? video.id : nil }
     }
 
     func transfer(_ id: String?) -> Transfer? { id.flatMap { index[$0] } }
@@ -212,26 +286,34 @@ final class Store {
     func open(_ url: URL) {
         if url.scheme?.lowercased() == "magnet" { add(magnet: url.absoluteString) }
         else if url.isFileURL, url.pathExtension.lowercased() == "torrent" { add(file: url) }
+        reopenMain?()
         NSApp.activate(ignoringOtherApps: true)
     }
 
     func add(magnet: String) {
         let link = magnet.trimmingCharacters(in: .whitespacesAndNewlines)
-        let folder = downloadFolder
-        Task {
-            do { pendingSelection = try await engine.addMagnet(link, saveTo: folder) }
-            catch { alert = error.localizedDescription }
-        }
+        enqueue(.init(source: link, file: nil))
     }
 
-    func add(file: URL) {
-        let folder = downloadFolder
-        let access = file.startAccessingSecurityScopedResource()
-        Task {
-            defer { if access { file.stopAccessingSecurityScopedResource() } }
-            do { pendingSelection = try await engine.addTorrentFile(file, saveTo: folder) }
-            catch { alert = error.localizedDescription }
-        }
+    func add(file: URL) { enqueue(.init(source: file.path, file: file)) }
+
+    private func enqueue(_ source: ReviewSource) {
+        drafts.append(source)
+        showAdd = true
+    }
+
+    func finishReview(_ token: UInt64, added id: String? = nil) {
+        guard drafts.first?.id == token else { return }
+        engine.cancelReview(token)
+        drafts.removeFirst()
+        if let id { sidebar = .all; search = ""; pendingSelection = id }
+        showAdd = !drafts.isEmpty
+    }
+
+    func details(_ t: Transfer, diagnostics: Bool = false) {
+        selection = t.id
+        if diagnostics { diagnosticsFor = t.id }
+        showDetails = true
     }
 
     // MARK: actions
@@ -255,10 +337,91 @@ final class Store {
         else { NSWorkspace.shared.open(URL(fileURLWithPath: t.snap.savePath)) }
     }
 
-    /// Opens the biggest wanted file with its default app (for watching while it downloads).
-    func openMain(_ t: Transfer) {
-        guard let f = t.files.filter(\.wanted).max(by: { $0.size < $1.size }) else { return reveal(t) }
-        NSWorkspace.shared.open(URL(fileURLWithPath: t.snap.savePath).appendingPathComponent(f.path))
+    private func fileURL(_ f: FileSnapshot, in t: Transfer) -> URL? {
+        let root = URL(fileURLWithPath: t.snap.savePath).standardizedFileURL.resolvingSymlinksInPath()
+        let url = root.appendingPathComponent(f.path).standardizedFileURL.resolvingSymlinksInPath()
+        guard url.path.hasPrefix(root.path == "/" ? "/" : root.path + "/"), FileManager.default.isReadableFile(atPath: url.path) else { return nil }
+        return url
+    }
+
+    func chooseVideo(_ file: FileSnapshot, in transfer: Transfer) {
+        transfer.selectedVideo = file.id
+        transfer.lastFileUpdate = .distantPast
+        transfer.probedFile = nil
+        if file.done < file.size {
+            prioritize(transfer, file: file.id)
+        }
+    }
+
+    func subtitle(for video: FileSnapshot, in transfer: Transfer) -> URL? {
+        let videoPath = video.path as NSString
+        let name = (videoPath.lastPathComponent as NSString).deletingPathExtension
+        let parent = videoPath.deletingLastPathComponent
+        let candidates = transfer.files.filter { file in
+            let path = file.path as NSString
+            guard file.done == file.size, file.size > 0, file.size <= 2 * 1024 * 1024,
+                  path.deletingLastPathComponent == parent,
+                  ["srt", "vtt"].contains(path.pathExtension.lowercased()) else { return false }
+            let stem = (path.lastPathComponent as NSString).deletingPathExtension
+            return stem.caseInsensitiveCompare(name) == .orderedSame
+                || stem.lowercased().hasPrefix(name.lowercased() + ".")
+        }
+        return candidates.sorted { left, right in
+            let leftName = ((left.path as NSString).lastPathComponent as NSString).deletingPathExtension
+            let rightName = ((right.path as NSString).lastPathComponent as NSString).deletingPathExtension
+            let exactLeft = leftName.caseInsensitiveCompare(name) == .orderedSame
+            let exactRight = rightName.caseInsensitiveCompare(name) == .orderedSame
+            if exactLeft != exactRight { return exactLeft }
+            return leftName.localizedStandardCompare(rightName) == .orderedAscending
+        }.compactMap { fileURL($0, in: transfer) }.first
+    }
+
+    func watch(_ t: Transfer) {
+        guard t.canWatch, let file = t.video else {
+            alert = String(localized: "The video could not be opened.")
+            return
+        }
+        guard let url = fileURL(file, in: t) else {
+            t.playable = nil
+            alert = String(localized: "“\((file.path as NSString).lastPathComponent)” is no longer in the download folder. Use Locate Files… in Details to point Shoal at it.")
+            return
+        }
+
+        let defaults = UserDefaults.standard
+        switch defaults.string(forKey: "playbackPlayer") {
+        case "shoal":
+            playback = PlaybackRequest(video: url, subtitle: subtitle(for: file, in: t))
+        case "custom":
+            guard let path = defaults.string(forKey: "playbackApplication"), !path.isEmpty else {
+                alert = String(localized: "Choose a video player in Settings.")
+                return
+            }
+            Task {
+                do {
+                    _ = try await NSWorkspace.shared.open([url], withApplicationAt: URL(fileURLWithPath: path),
+                                                          configuration: .init())
+                } catch { alert = error.localizedDescription }
+            }
+        default:
+            guard NSWorkspace.shared.urlForApplication(toOpen: url) != nil else {
+                alert = String(localized: "No app on this Mac opens .\(url.pathExtension) files. Install a player such as IINA or VLC, or choose one in Settings.")
+                return
+            }
+            if !NSWorkspace.shared.open(url) { alert = String(localized: "The video could not be opened.") }
+        }
+    }
+
+    func prioritize(_ t: Transfer, file: Int?) {
+        guard !t.nextChangePending else { return }
+        t.nextChangePending = true
+        Task {
+            defer { t.nextChangePending = false }
+            if await engine.downloadNext(t.id, file: file) {
+                t.snap.nextFile = file
+                t.preferredVideo = file
+                t.lastFileUpdate = .distantPast
+            } else { alert = String(localized: "Could not change the file priority.") }
+        }
     }
 
     func applyLimits(downloadKB: Int, uploadKB: Int) {

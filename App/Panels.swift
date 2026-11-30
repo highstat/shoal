@@ -17,44 +17,30 @@ struct AddSheet: View {
                 .lineLimit(2...4)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
-            HStack {
+            HStack(spacing: 10) {
                 Button("Choose .torrent File…") { importing = true }
+                    .shoalButton()
                 Spacer()
-                Text("Save to").foregroundStyle(.secondary)
-                Button(store.downloadFolder.lastPathComponent) { chooseFolder() }
-            }
-            Divider()
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Add") {
-                    store.add(magnet: magnet)
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!magnet.lowercased().hasPrefix("magnet:"))
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Choose Files…") { store.add(magnet: magnet) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!magnet.lowercased().hasPrefix("magnet:"))
+                    .shoalButton(prominent: true)
             }
         }
         .padding(24)
-        .frame(width: 520)
-        .onAppear {
-            if let s = NSPasteboard.general.string(forType: .string), s.lowercased().hasPrefix("magnet:") { magnet = s }
-        }
+        .frame(width: 540)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.torrent], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result {
                 urls.forEach(store.add(file:))
-                dismiss()
+            } else if case .failure(let error) = result, (error as NSError).code != NSUserCancelledError {
+                store.alert = error.localizedDescription
             }
         }
     }
 
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.directoryURL = store.downloadFolder
-        if panel.runModal() == .OK, let url = panel.url { store.downloadFolder = url }
-    }
+
 }
 
 struct SettingsView: View {
@@ -62,9 +48,12 @@ struct SettingsView: View {
     @AppStorage("downloadLimitKB") private var downloadKB = 0
     @AppStorage("uploadLimitKB") private var uploadKB = 0
     @AppStorage("listenPort") private var port = 51413
+    @AppStorage("playbackPlayer") private var playbackPlayer = "system"
+    @AppStorage("playbackApplication") private var playbackApplication = ""
     @State private var handlerMessage: String?
 
     var body: some View {
+        @Bindable var notifications = DownloadNotifications.shared
         Form {
             Section("Downloads") {
                 LabeledContent("Save to") {
@@ -76,6 +65,31 @@ struct SettingsView: View {
                             panel.canChooseFiles = false
                             if panel.runModal() == .OK, let url = panel.url { store.downloadFolder = url }
                         }
+                    }
+                }
+            }
+            Section("Notifications") {
+                Toggle("Notify when a download finishes", isOn: $notifications.enabled)
+                if notifications.enabled && notifications.denied {
+                    Text("Allow Shoal in System Settings → Notifications.").font(.callout)
+                }
+                if let error = notifications.deliveryError { Text(error).font(.callout) }
+            }
+            Section("Playback") {
+                Picker("Video player", selection: $playbackPlayer) {
+                    Text("System default").tag("system")
+                    Text("Shoal").tag("shoal")
+                    if !playbackApplication.isEmpty {
+                        Text(URL(fileURLWithPath: playbackApplication).deletingPathExtension().lastPathComponent).tag("custom")
+                    }
+                }
+                Button("Choose Another Player…") {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.applicationBundle]
+                    panel.directoryURL = URL(fileURLWithPath: "/Applications")
+                    if panel.runModal() == .OK, let app = panel.url {
+                        playbackApplication = app.path
+                        playbackPlayer = "custom"
                     }
                 }
             }
@@ -93,6 +107,10 @@ struct SettingsView: View {
                 Button("Open Magnet Links and .torrent Files with Shoal") { makeDefault() }
                 if let handlerMessage { Text(handlerMessage).font(.caption).foregroundStyle(.secondary) }
             }
+        }
+        .task { await notifications.refreshSettings() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await notifications.refreshSettings() }
         }
         .formStyle(.grouped)
         .frame(width: 520)
@@ -147,7 +165,7 @@ struct MenuBarView: View {
                 Divider()
                 ForEach(store.transfers.filter(\.isOnTheMove).prefix(6)) { x in
                     HStack(spacing: 8) {
-                        LineBadge(kind: x.kind, size: 16)
+                        Image(systemName: (x.kind ?? .other).symbol).foregroundStyle(.secondary).frame(width: 16)
                         Text(x.snap.name).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Text(x.snap.eta.map(Format.duration) ?? "—").foregroundStyle(.secondary).monospacedDigit()

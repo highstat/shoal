@@ -15,6 +15,8 @@ jobs:
         run: |
           make build
           make cli
+      - name: Local transfer and file review regression test
+        run: make test-review
       - name: Engine smoke test (contents check)
         run: |
           python3 - <<'PY'

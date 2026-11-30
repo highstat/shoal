@@ -48,6 +48,10 @@ typedef struct {
     bool paused;
     bool has_metadata;
     bool sequential;
+    bool queued;
+    bool rate_limited;
+    bool storage_missing;
+    int next_file;
     bool gated;                // payload held back until the contents check passes
     float progress;            // 0...1 of wanted bytes
     int64_t total_wanted;
@@ -67,7 +71,9 @@ typedef struct {
 } shoal_status;
 
 typedef struct {
-    char path[1024];
+    int index;
+    int64_t verified_prefix;  // capped at the playback buffer target
+    char path[4096];
     int64_t size;
     int64_t done;
     int priority;              // 0 = skip, 4 = normal, 7 = top
@@ -82,14 +88,36 @@ void shoal_session_destroy(shoal_session *s, int timeout_ms);
 int shoal_add_magnet(shoal_session *s, const char *uri, const char *save_path, char out_id[65], char *err, size_t err_len);
 int shoal_add_torrent_file(shoal_session *s, const char *path, const char *save_path, char out_id[65], char *err, size_t err_len);
 
+// Check and keep a completed local download stopped after verifying its pieces.
+int shoal_import_existing(shoal_session *s, const char *path, const char *folder, char id[65], char *err, size_t len);
+
+typedef struct {
+    char name[512];
+    char detail[256];
+    int trust;
+    int reason;
+} shoal_contents;
+
+// One private metadata review at a time. Tokens protect a newer review from stale callbacks.
+int shoal_prepare(shoal_session *s, uint64_t token, const char *source, bool magnet, char *err, size_t len);
+int shoal_manifest(shoal_session *s, uint64_t token, shoal_file *out, int max, char *err, size_t len);
+int shoal_review_contents(shoal_session *s, uint64_t token, shoal_contents *out, char *err, size_t len);
+int shoal_start_selected(shoal_session *s, uint64_t token, const char *folder, const int *files, int count, char id[65], char *err, size_t len);
+void shoal_cancel_review(shoal_session *s, uint64_t token);
+int shoal_recheck_folder(shoal_session *s, const char *id, const char *folder, char *err, size_t len);
+bool shoal_download_next(shoal_session *s, const char *id, int file);
+
 // Pumps libtorrent alerts and refreshes cached status. Call about once a second.
 void shoal_poll(shoal_session *s);
+unsigned shoal_take_download_completions(shoal_session *s, const char *id);
 // Copies up to max statuses into out and returns how many torrents exist.
 int shoal_list(shoal_session *s, shoal_status *out, int max);
 // Copies up to max files of one torrent; returns the file count, or -1 if unknown.
 int shoal_files(shoal_session *s, const char *id, shoal_file *out, int max);
 
 void shoal_pause(shoal_session *s, const char *id);
+void shoal_move_to_front(shoal_session *s, const char *id);
+void shoal_refresh_peers(shoal_session *s, const char *id);
 void shoal_resume(shoal_session *s, const char *id);
 void shoal_remove(shoal_session *s, const char *id, bool delete_files);
 void shoal_set_file_priority(shoal_session *s, const char *id, int file_index, int priority);

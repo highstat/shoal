@@ -9,19 +9,15 @@ related_targets: []
 
 Scope: the main window of the native macOS app (HTML stand-in for SwiftUI). Mode: Operate.
 Audience and job: everyday Mac users checking whether their downloads are done and how long is left; adding a magnet or .torrent; opening what finished. Must not look technical or like a generic AI template (user's words).
-Adaptation: primary actions (Add torrent, Download, Play) use the macOS push-button shape (about 7 px radius) rather than a full pill, per PRODUCT principle 2 (Mac first: native controls). The black fill keeps the signage voice.
+Adaptation: primary actions (Add torrent, Download, Play) use the macOS push-button shape (about 7 px radius) rather than a full pill, per PRODUCT principle 2 (Mac first: native controls). The palette is monochrome in the spirit of GitHub's Primer: pure greys, one ink colour for the main action and live progress, flat buttons with a 1 px border, counter pills, and a neutral selection with an ink marker instead of the system accent highlight. Red is reserved for blocks and errors.
 Chosen unattended: the user was away from the laptop and could not answer the decision page, so the roll's assigned direction was built. Alternates kept: Departures Board (competitive), category standard (canon).
 
-## Direction contract
+## Native queue revision
 
-THESIS: Every download is a journey on its own colored line, and the window answers "how many stops left". Refuses the category default of a column table with numbers up front.
+The queue gives filenames the flexible column and keeps one labeled action at the trailing edge. A system file icon, a status line and a thin progress bar carry the rest. Categories stay in the sidebar. Red marks a block or an error. Details starts closed; ⌘I opens the selected transfer and its station diagram. Diagnostics lives beside the file list.
 
-OWN-WORLD: Moscow Metro wayfinding. White enamel ground, near-black ink, one-pixel rules; labels are numbered round line badges in metro line colors (red, green, blue, brown, orange, violet). Golos Text, one size in rows, rank by weight and case. Primary action black pill.
+The determinate rail fills a fixed grid of dots from the measured byte fraction. Paused rows use neutral ink. During metadata retrieval a light passes across a small dot sphere. The idle and reduced-motion versions use a still frame.
 
-STORY: The user sees each transfer as a short line with its current station and minutes to Ready, trusts the "Contents checked" station, plays or opens the file, and leaves.
+The add sheet holds incoming items for review. File selection, the destination and its available capacity stay visible together. A partially downloaded video gains a Watch action only when its opening pieces are verified and the system can read the asset.
 
-FIRST VIEWPORT: Toolbar (title, search, Pause all, black Add torrent). Sidebar: status list, Lines as numbered badges, Rules. Center: transfer rows, each with thumbnail, name, one meta line, its route line with station ticks and a train marker, minutes to Ready at right. Right: selected transfer's vertical station list with Next station plate; Remove sits apart at the bottom.
-
-FORM: candidate 3 of 7 (Moscow Metro wayfinding), seed:c614b4c0aaccbff1. Raises: destructive actions isolated (console); selected line at full saturation, others tinted, 45/90 turns (midnight transit); one-device-pixel rules (centre rail); stamp thumbnails for films (doujin); one type size in rows (timetable).
-
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+The HTML and PNG files archive the earlier metro-line study.

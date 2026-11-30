@@ -4,18 +4,17 @@ struct InspectorView: View {
     @Environment(Store.self) private var store
 
     var body: some View {
-        if let t = store.transfer(store.selection) {
-            TransferDetail(transfer: t)
-                .id(t.id)
-                .task(id: t.id) {
-                    while !Task.isCancelled {
-                        await store.refreshFiles(of: t.id)
-                        try? await Task.sleep(for: .seconds(2))
-                    }
-                }
-        } else {
-            ContentUnavailableView("Nothing selected", systemImage: "sidebar.right", description: Text("Select a transfer to see its route, files and speed."))
+        ZStack {
+            if let transfer = store.transfer(store.selection) {
+                TransferDetail(transfer: transfer)
+                    .id(transfer.id)
+                    .transition(.opacity)
+            } else {
+                ContentUnavailableView("Nothing selected", systemImage: "sidebar.right", description: Text("Select a transfer to see its route, files and speed."))
+                    .transition(.opacity)
+            }
         }
+        .shoalAnimation(value: store.selection)
     }
 }
 
@@ -24,6 +23,7 @@ private struct TransferDetail: View {
     let transfer: Transfer
     @State private var confirmRemove = false
     @State private var confirmOverride = false
+    @State private var reusing = false
 
     var body: some View {
         let s = transfer.snap
@@ -31,15 +31,24 @@ private struct TransferDetail: View {
         let route = RouteState(s)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(s.name).font(.title3.weight(.bold)).textSelection(.enabled)
-                    HStack(spacing: 6) {
-                        LineBadge(kind: transfer.kind, size: 16)
-                        Text(kind.title)
-                        Text("·")
-                        Text(URL(fileURLWithPath: s.savePath).lastPathComponent)
+                HStack(alignment: .top, spacing: 12) {
+                    KindTile(kind: transfer.kind, tone: transfer.isOnTheMove ? ShoalPalette.ink : ShoalPalette.muted, size: 40)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(s.name).font(.title3.weight(.semibold)).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 5) {
+                            Text(kind.title)
+                            Text("·")
+                            Text(URL(fileURLWithPath: s.savePath).lastPathComponent)
+                            if s.totalWanted > 0 {
+                                Text("·")
+                                Text(Format.bytes(s.totalWanted)).monospacedDigit()
+                            }
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     }
-                    .foregroundStyle(.secondary)
                 }
 
                 if s.trust == .blocked {
@@ -51,29 +60,36 @@ private struct TransferDetail: View {
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 10).fill(Color.red.opacity(0.08)))
-                } else if !s.isDone {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Next station").font(.caption).foregroundStyle(.white.opacity(0.65))
-                            Text(nextStation(route)).font(.headline).foregroundStyle(.white)
+                } else if let issue = transfer.issue {
+                    TransferIssueView(transfer: transfer, issue: issue) { reusing = true }
+                }
+
+                if s.trust != .blocked, let video = transfer.video {
+                    section("Playback") {
+                        Picker("Video", selection: Binding(get: { video.id }, set: { id in
+                            if let file = transfer.files.first(where: { $0.id == id }) { store.chooseVideo(file, in: transfer) }
+                        })) {
+                            ForEach(transfer.files.filter { $0.isVideo && $0.wanted }) { file in
+                                Text(file.path.split(separator: "/").dropFirst().joined(separator: "/").nilIfEmpty ?? file.path).tag(file.id)
+                            }
                         }
-                        Spacer()
-                        Text(s.paused ? String(localized: "Paused") : s.eta.map(Format.duration) ?? "—")
-                            .font(.headline).foregroundStyle(.white)
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        .disabled(transfer.nextChangePending)
+                        if transfer.canWatch {
+                            Label("Ready to watch", systemImage: "play.circle.fill")
+                        } else if let eta = transfer.playbackETA {
+                            Text("Estimated playback buffer: \(Format.duration(eta))")
+                        } else if video.done < video.size && video.id != s.nextFile {
+                            Button("Prepare for Playback") { store.chooseVideo(video, in: transfer) }
+                        } else if video.verifiedPrefix >= video.playbackBuffer && video.done < video.size {
+                            Text("Waiting for readable video data").font(.callout)
+                        } else {
+                            Text("Preparing video for playback").font(.callout)
+                        }
                     }
-                    .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.88)))
                 }
 
-                StationList(snapshot: s, route: route, color: kind.color)
-
-                section("Right now") {
-                    row("Speed", "↓ \(Format.rate(s.downloadRate))   ↑ \(Format.rate(s.uploadRate))")
-                    row("Connected to", String(localized: "\(s.peers) people (\(s.seeds) with the whole thing)"))
-                    if s.swarmSeeds >= 0 { row("Sharing it overall", "\(max(s.swarmSeeds, 0) + max(s.swarmPeers, 0))") }
-                    row("Downloaded", "\(Format.bytes(s.totalWantedDone)) of \(Format.bytes(s.totalWanted))")
-                    row("Given back", Format.bytes(s.allTimeUpload))
-                }
+                section("Route") { StationList(snapshot: s, route: route) }
 
                 if !transfer.files.isEmpty {
                     section("Files · \(transfer.files.filter(\.wanted).count) of \(transfer.files.count)") {
@@ -86,30 +102,51 @@ private struct TransferDetail: View {
                                         Text(Format.bytes(f.size)).foregroundStyle(.secondary).monospacedDigit()
                                     }
                                     if f.wanted && f.size > 0 && f.done < f.size {
-                                        ProgressView(value: Double(f.done), total: Double(f.size)).controlSize(.mini)
+                                        ProgressView(value: Double(f.done), total: Double(f.size))
+                                            .progressViewStyle(DotRailStyle(moving: !s.paused && s.downloadRate > 0))
+                                            .accessibilityLabel(Text(f.path))
                                     }
                                 }
                             }
                             .toggleStyle(.checkbox)
                             .disabled(s.trust == .blocked)
+                            if f.wanted && f.done < f.size && s.trust != .blocked {
+                                if s.nextFile == f.id {
+                                    HStack {
+                                        Label("Downloading next", systemImage: "arrow.up.to.line")
+                                        Spacer()
+                                        Button("Cancel priority") { store.prioritize(transfer, file: nil) }
+                                    }.font(.caption)
+                                } else {
+                                    Button("Download Next") { store.prioritize(transfer, file: f.id) }
+                                        .controlSize(.small).accessibilityLabel(Text("Download Next") + Text(", ") + Text(f.path))
+                                }
+                            }
                         }
                     }
                 }
 
+                Divider()
+                DisclosureGroup("Diagnostics", isExpanded: Binding(
+                    get: { store.diagnosticsFor == transfer.id },
+                    set: { store.diagnosticsFor = $0 ? transfer.id : nil }
+                )) {
+                    row("Speed", "↓ \(Format.rate(s.downloadRate))   ↑ \(Format.rate(s.uploadRate))")
+                    row("Connected to", String(localized: "\(s.peers) people (\(s.seeds) with the whole thing)"))
+                    if s.swarmSeeds >= 0 { row("Sharing it overall", "\(max(s.swarmSeeds, 0) + max(s.swarmPeers, 0))") }
+                    row("Downloaded", "\(Format.bytes(s.totalWantedDone)) of \(Format.bytes(s.totalWanted))")
+                    row("Given back", Format.bytes(s.allTimeUpload))
+                }
+
                 section("Options") {
+                    Button("Use Existing Files…") { reusing = true }
+                        .disabled(!s.hasMetadata || transfer.files.isEmpty || s.trust == .blocked)
+
                     Toggle("Download in order, so you can watch while it downloads", isOn: Binding(get: { s.sequential }, set: { store.setSequential(transfer, $0) }))
                         .disabled(s.isDone || s.trust == .blocked)
                 }
 
-                HStack {
-                    if !s.isDone && s.trust != .blocked {
-                        Button(s.paused ? "Resume" : "Pause") { store.togglePause(transfer) }
-                    }
-                    Button("Open") { store.openMain(transfer) }.disabled(transfer.files.isEmpty || s.trust == .blocked)
-                    Button("Show in Finder") { store.reveal(transfer) }
-                }
-
-                Divider().padding(.top, 8)
+                Divider()
                 HStack {
                     Group {
                         if s.state == .seeding { Text("Keeps sharing until you remove it") }
@@ -121,7 +158,33 @@ private struct TransferDetail: View {
                 }
             }
             .padding(20)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 8) {
+                if transfer.canWatch {
+                    Button { store.watch(transfer) } label: { Label("Watch", systemImage: "play.fill") }
+                        .buttonStyle(ShoalButtonStyle(prominent: true))
+                        .transition(.opacity)
+                }
+                if !s.isDone && s.trust != .blocked {
+                    Button(s.paused ? "Resume" : "Pause") { store.togglePause(transfer) }
+                        .buttonStyle(ShoalButtonStyle())
+                        .contentTransition(.opacity)
+                        .shoalAnimation(value: s.paused)
+                }
+                Spacer(minLength: 0)
+                Button("Show in Finder") { store.reveal(transfer) }
+                    .buttonStyle(ShoalButtonStyle())
+            }
+            .controlSize(.large)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(.bar)
+            .overlay(alignment: .top) { Divider() }
+            .shoalAnimation(value: transfer.canWatch)
+            .shoalAnimation(value: s.isDone)
+        }
+        .sheet(isPresented: $reusing) { ExistingFilesSheet(transfer: transfer) }
         .confirmationDialog("Remove “\(s.name)”?", isPresented: $confirmRemove) {
             Button("Remove from List") { store.remove(transfer, deleteFiles: false) }
             Button("Remove and Delete Files", role: .destructive) { store.remove(transfer, deleteFiles: true) }
@@ -135,18 +198,11 @@ private struct TransferDetail: View {
         }
     }
 
-    private func nextStation(_ r: RouteState) -> String {
-        switch r.reached {
-        case .added: String(localized: "Contents checked")
-        case .checked: String(localized: "Connected")
-        case .connected, .ready: String(localized: "Ready")
-        }
-    }
-
     @ViewBuilder
     private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+        VStack(alignment: .leading, spacing: 10) {
+            Divider().padding(.bottom, 4)
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(ShoalPalette.ink)
             content()
         }
     }
@@ -164,39 +220,43 @@ private struct TransferDetail: View {
 private struct StationList: View {
     let snapshot: TransferSnapshot
     let route: RouteState
-    let color: Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Station.allCases, id: \.self) { st in
-                let passed = st.rawValue <= route.reached.rawValue
-                let here = !route.done && !route.blocked && st == route.reached
+                let passed = st.rawValue < route.reached.rawValue || (route.done && st == .ready)
+                let here = st == route.reached && !route.done
+                let color: Color = route.blocked && st == route.reached ? .red : ShoalPalette.ink
                 let last = st == .ready
                 HStack(alignment: .top, spacing: 12) {
                     VStack(spacing: 0) {
                         ZStack {
-                            if here {
-                                Circle().fill(route.blocked ? .red : color).frame(width: 16, height: 16)
+                            if passed {
+                                Circle().fill(color).frame(width: 14, height: 14)
+                                Image(systemName: "checkmark").font(.system(size: 7, weight: .heavy)).foregroundStyle(ShoalPalette.onInk)
+                            } else if here {
+                                Circle().fill(color.opacity(0.18)).frame(width: 18, height: 18)
+                                Circle().fill(color).frame(width: 8, height: 8)
                             } else {
-                                Circle().strokeBorder(passed ? (route.blocked ? .red : color) : .secondary, lineWidth: passed ? 2.5 : 1.5)
-                                    .background(Circle().fill(Color(nsColor: .textBackgroundColor)))
-                                    .frame(width: 12, height: 12)
+                                Circle().strokeBorder(.secondary.opacity(0.45), lineWidth: 1.5).frame(width: 12, height: 12)
                             }
                         }
                         .frame(width: 18, height: 18)
                         if !last {
-                            Rectangle().fill(st.rawValue < route.reached.rawValue ? color : Color.secondary.opacity(0.35))
-                                .frame(width: 3).frame(minHeight: 28)
+                            Capsule().fill(passed ? color.opacity(0.45) : ShoalPalette.border)
+                                .frame(width: 2).frame(minHeight: 22)
+                                .padding(.vertical, 3)
                         }
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(st.title).fontWeight(passed ? .semibold : .regular).foregroundStyle(passed ? .primary : .secondary)
+                        Text(st.title).fontWeight(passed || here ? .medium : .regular).foregroundStyle(passed || here ? .primary : .secondary)
                         Text(detail(st)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.bottom, last ? 0 : 10)
                 }
             }
         }
+        .shoalAnimation(value: route)
     }
 
     private func detail(_ st: Station) -> String {
@@ -210,6 +270,8 @@ private struct StationList: View {
             return String(localized: "Names match, no disguised programs")
         case .connected where s.trust == .blocked, .ready where s.trust == .blocked:
             return String(localized: "Not reached")
+        case .connected where s.isDone:
+            return String(localized: "Everything received")
         case .connected:
             return s.peers > 0 ? String(localized: "\(s.peers) people sharing it with you") : String(localized: "Looking for people sharing it")
         case .ready:
@@ -217,4 +279,8 @@ private struct StationList: View {
             return String(localized: "\(Int(s.progress * 100))% downloaded")
         }
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
