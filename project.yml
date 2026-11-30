@@ -1,0 +1,67 @@
+name: Shoal
+options:
+  bundleIdPrefix: app.shoal
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Libtorrent.xcconfig
+  Release: Config/Libtorrent.xcconfig
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    SWIFT_VERSION: "6.0"
+    CLANG_CXX_LANGUAGE_STANDARD: "c++17"
+    CLANG_CXX_LIBRARY: "libc++"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+    DEAD_CODE_STRIPPING: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  ShoalEngine:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: Engine
+        excludes: ["*.h"]
+    settings:
+      base:
+        GCC_PREPROCESSOR_DEFINITIONS: ["$(inherited)"]
+  Shoal:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      - Shared
+    dependencies:
+      - target: ShoalEngine
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.shoal.Shoal
+        PRODUCT_NAME: Shoal
+        INFOPLIST_FILE: App/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: Engine/Shoal-Bridging-Header.h
+        USER_HEADER_SEARCH_PATHS: $(SRCROOT)/Engine
+        OTHER_LDFLAGS: ["$(inherited)", "$(LIBTORRENT_LDFLAGS)", "-lc++"]
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../Frameworks"]
+  shoal-cli:
+    type: tool
+    platform: macOS
+    sources:
+      - CLI
+      - Shared
+    dependencies:
+      - target: ShoalEngine
+    settings:
+      base:
+        PRODUCT_NAME: shoal-cli
+        SWIFT_OBJC_BRIDGING_HEADER: Engine/Shoal-Bridging-Header.h
+        USER_HEADER_SEARCH_PATHS: $(SRCROOT)/Engine
+        OTHER_LDFLAGS: ["$(inherited)", "$(LIBTORRENT_LDFLAGS)", "-lc++"]
+        SWIFT_STRICT_CONCURRENCY: complete
