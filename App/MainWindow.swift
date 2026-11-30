@@ -31,6 +31,7 @@ struct ContentView: View {
         } detail: {
             TransferListView()
                 .frame(minWidth: 340)
+                .safeAreaInset(edge: .top, spacing: 0) { RuleBanner() }
         }
         .inspector(isPresented: $store.showDetails) {
             InspectorView()
@@ -86,8 +87,8 @@ struct ContentView: View {
             }
             .shoalAnimation(ShoalMotion.panel, value: store.drafts.first?.id)
         }
-        .sheet(item: $store.playback) { PlaybackSheet(request: $0) }
         .sheet(isPresented: $store.showTransmissionImport) { TransmissionImportSheet() }
+        .sheet(isPresented: Binding(get: { Feeds.shared.showWindow }, set: { Feeds.shared.showWindow = $0 })) { FeedsView() }
         .alert("Shoal", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -138,6 +139,7 @@ struct SidebarView: View {
                         .accessibilityAddTraits(.isHeader)
                     ForEach(kinds) { k in NavRow(item: .kind(k), title: k.title, symbol: k.symbol) }
                 }
+                FeedsButton().padding(.top, 14)
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
         }
@@ -154,6 +156,83 @@ struct SidebarView: View {
         }
         .safeAreaInset(edge: .bottom) { DiskFooter().padding(12) }
         .accessibilityLabel(Text("Sidebar"))
+    }
+}
+
+/// Opens the Feeds window; shows how many feeds are active.
+private struct FeedsButton: View {
+    @State private var hover = false
+    var body: some View {
+        let feeds = Feeds.shared.feeds
+        Button { Feeds.shared.showWindow = true } label: {
+            HStack(spacing: 9) {
+                Image(systemName: "dot.radiowaves.up.forward").font(.system(size: 13)).foregroundStyle(ShoalPalette.muted).frame(width: 18)
+                Text("Feeds").foregroundStyle(ShoalPalette.ink)
+                Spacer(minLength: 6)
+                if !feeds.isEmpty { Counter(value: feeds.filter(\.enabled).count) }
+            }
+            .padding(.horizontal, 10).frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hover ? ShoalPalette.ink.opacity(0.05) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help("RSS feeds that download new episodes automatically")
+    }
+}
+
+/// Explains a paused or slowed session and offers the way out.
+private struct RuleBanner: View {
+    @Environment(\.openSettings) private var openSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let rules = Rules.shared
+        Group {
+            if let hold = rules.active {
+                bar(symbol: symbol(hold), text: message(hold)) {
+                    if hold == .vpnMissing {
+                        Button("Privacy Settings…") { openSettings() }
+                    } else {
+                        Button("Resume Anyway") { rules.resumeAnyway() }
+                    }
+                }
+            } else if rules.throttled {
+                bar(symbol: "phone", text: String(localized: "Slowed down while the microphone is in use.")) { EmptyView() }
+            }
+        }
+        .animation(reduceMotion ? nil : ShoalMotion.panel, value: rules.active)
+        .animation(reduceMotion ? nil : ShoalMotion.panel, value: rules.throttled)
+    }
+
+    private func bar<Actions: View>(symbol: String, text: String, @ViewBuilder actions: () -> Actions) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(ShoalPalette.ink).frame(width: 18)
+            Text(text).font(.callout).foregroundStyle(ShoalPalette.ink).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            actions().buttonStyle(ShoalButtonStyle()).controlSize(.small)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 9)
+        .background(ShoalPalette.subtle)
+        .overlay(alignment: .bottom) { Rectangle().fill(ShoalPalette.border).frame(height: 1) }
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func symbol(_ hold: Rules.Hold) -> String {
+        switch hold {
+        case .vpnMissing: "lock.shield"
+        case .battery: "battery.50"
+        case .expensive: "personalhotspot"
+        }
+    }
+
+    private func message(_ hold: Rules.Hold) -> String {
+        switch hold {
+        case .vpnMissing: String(localized: "Paused: the VPN is off. Shoal only downloads through a VPN.")
+        case .battery: String(localized: "Paused while on battery power.")
+        case .expensive: String(localized: "Paused on a phone hotspot or in Low Data Mode.")
+        }
     }
 }
 
@@ -506,7 +585,10 @@ struct TransferRow: View {
         if s.trust == .blocked { return Trust.sentence(s) }
         if let reason = transfer.stallReason { return reason }
         if let eta = transfer.playbackETA { return String(localized: "Estimated playback buffer: \(Format.duration(eta))") }
-        if s.isDone { return String(localized: "Finished") + " · " + Format.bytes(s.totalWanted) }
+        if s.isDone {
+            let base = String(localized: "Finished") + " · " + Format.bytes(s.totalWanted)
+            return transfer.sortedTo.map { base + " · " + String(localized: "moved to \($0.lastPathComponent)") } ?? base
+        }
         let size = String(localized: "\(Format.bytes(s.totalWantedDone)) of \(Format.bytes(s.totalWanted))")
         if let eta = s.eta { return size + " · " + String(localized: "\(Format.duration(eta)) left") }
         return size

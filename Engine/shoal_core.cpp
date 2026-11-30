@@ -4,6 +4,8 @@
 #include "shoal_core.h"
 
 #include <libtorrent/add_torrent_params.hpp>
+#include <libtorrent/address.hpp>
+#include <libtorrent/ip_filter.hpp>
 #include <libtorrent/alert_types.hpp>
 #include <libtorrent/load_torrent.hpp>
 #include <libtorrent/magnet_uri.hpp>
@@ -159,6 +161,7 @@ struct shoal_session {
     std::set<lt::torrent_handle> received_piece;
     std::map<lt::torrent_handle, unsigned> pending_completions;
     int download_limit = 0;
+    int listen_port = 51413;
     std::set<std::string> relocating;
     int pending_resume = 0;
 
@@ -299,7 +302,8 @@ shoal_session *shoal_session_create(const char *state_dir, int listen_port, cons
         try { params = lt::read_session_params(state, lt::session_handle::save_dht_state); } catch (...) {}
     }
     auto &sp = params.settings;
-    std::string port = std::to_string(listen_port > 0 ? listen_port : 51413);
+    s->listen_port = listen_port > 0 ? listen_port : 51413;
+    std::string port = std::to_string(s->listen_port);
     sp.set_str(lt::settings_pack::listen_interfaces, "0.0.0.0:" + port + ",[::]:" + port);
     sp.set_str(lt::settings_pack::user_agent, user_agent ? user_agent : "Shoal");
     sp.set_str(lt::settings_pack::peer_fingerprint, lt::generate_fingerprint("SH", 0, 1));
@@ -769,6 +773,111 @@ void shoal_set_rate_limits(shoal_session *s, int download, int upload) {
 
 void shoal_pause_all(shoal_session *s, bool paused) {
     if (paused) s->ses->pause(); else s->ses->resume();
+}
+
+int shoal_move_storage(shoal_session *s, const char *id, const char *folder, char *err, size_t len) {
+    auto h = s->find(id);
+    if (!h.is_valid() || s->relocating.count(id)) { set_err(err, len, "This transfer can't be moved now."); return -1; }
+    try {
+        std::error_code ec;
+        fs::create_directories(folder, ec);
+        auto root = fs::canonical(folder);
+        if (fs::path(h.status(lt::torrent_handle::query_save_path).save_path).lexically_normal() == root) return 0;
+        s->relocating.insert(id);
+        // Keeps any file already at the destination; libtorrent then verifies what it finds.
+        h.move_storage(root.string(), lt::move_flags_t::dont_replace);
+        return 0;
+    } catch (std::exception const &e) { set_err(err, len, e.what()); return -1; }
+}
+
+void shoal_set_encryption(shoal_session *s, bool required) {
+    lt::settings_pack p;
+    int policy = required ? lt::settings_pack::pe_forced : lt::settings_pack::pe_enabled;
+    p.set_int(lt::settings_pack::out_enc_policy, policy);
+    p.set_int(lt::settings_pack::in_enc_policy, policy);
+    p.set_int(lt::settings_pack::allowed_enc_level, required ? lt::settings_pack::pe_rc4 : lt::settings_pack::pe_both);
+    p.set_bool(lt::settings_pack::prefer_rc4, required);
+    s->ses->apply_settings(std::move(p));
+}
+
+void shoal_bind_interface(shoal_session *s, const char *interface_name) {
+    std::string port = std::to_string(s->listen_port);
+    std::string name = interface_name ? interface_name : "";
+    lt::settings_pack p;
+    if (name.empty()) {
+        p.set_str(lt::settings_pack::listen_interfaces, "0.0.0.0:" + port + ",[::]:" + port);
+        p.set_str(lt::settings_pack::outgoing_interfaces, "");
+        p.set_bool(lt::settings_pack::enable_upnp, true);
+        p.set_bool(lt::settings_pack::enable_natpmp, true);
+        p.set_bool(lt::settings_pack::enable_lsd, true);
+    } else {
+        // Every socket goes through the VPN device; port mapping and local discovery would reach
+        // the home router and the LAN directly, so they are off while bound.
+        p.set_str(lt::settings_pack::listen_interfaces, name + ":" + port);
+        p.set_str(lt::settings_pack::outgoing_interfaces, name);
+        p.set_bool(lt::settings_pack::enable_upnp, false);
+        p.set_bool(lt::settings_pack::enable_natpmp, false);
+        p.set_bool(lt::settings_pack::enable_lsd, false);
+    }
+    s->ses->apply_settings(std::move(p));
+}
+
+namespace {
+// "description:1.2.3.0-1.2.3.255" (P2P/PeerGuardian) or "1.2.3.0 - 1.2.3.255 , 000 , description" (eMule DAT).
+bool parse_range(std::string line, lt::address &first, lt::address &last) {
+    auto trim = [](std::string v) {
+        auto b = v.find_first_not_of(" \t\r"), e = v.find_last_not_of(" \t\r");
+        return b == std::string::npos ? std::string() : v.substr(b, e - b + 1);
+    };
+    line = trim(line);
+    if (line.empty() || line[0] == '#' || line[0] == ';') return false;
+    std::string range;
+    if (auto comma = line.find(','); comma != std::string::npos && line.find('-') < comma) {
+        range = line.substr(0, comma);
+        if (auto rest = line.substr(comma + 1); !rest.empty()) {
+            auto level = trim(rest.substr(0, rest.find(',')));
+            if (!level.empty() && std::all_of(level.begin(), level.end(), ::isdigit) && std::stoi(level) > 127) return false;
+        }
+    } else {
+        auto colon = line.rfind(':');
+        // IPv6 ranges contain colons too; P2P lists are IPv4, so take the part after the last ':' that precedes a dot range.
+        range = colon == std::string::npos ? line : line.substr(colon + 1);
+        if (range.find('-') == std::string::npos) range = line;
+    }
+    auto dash = range.find('-');
+    if (dash == std::string::npos) return false;
+    lt::error_code ec1, ec2;
+    auto a = trim(range.substr(0, dash)), b = trim(range.substr(dash + 1));
+    // eMule lists zero-pad octets ("001.002.003.004"); strip the padding.
+    auto unpad = [](std::string v) {
+        std::string out; std::stringstream ss(v); std::string part; bool firstPart = true;
+        while (std::getline(ss, part, '.')) {
+            part.erase(0, std::min(part.find_first_not_of('0'), part.size() - 1));
+            out += (firstPart ? "" : ".") + part; firstPart = false;
+        }
+        return out;
+    };
+    if (a.find('.') != std::string::npos) { a = unpad(a); b = unpad(b); }
+    first = lt::make_address(a, ec1);
+    last = lt::make_address(b, ec2);
+    return !ec1 && !ec2 && first.is_v4() == last.is_v4();
+}
+}
+
+int shoal_set_ip_filter(shoal_session *s, const char *path) {
+    lt::ip_filter filter;
+    if (!path || !*path) { s->ses->set_ip_filter(filter); return 0; }
+    std::ifstream in(path);
+    if (!in) return -1;
+    int ranges = 0;
+    std::string line;
+    while (std::getline(in, line)) {
+        lt::address first, last;
+        if (!parse_range(line, first, last)) continue;
+        try { filter.add_rule(first, last, lt::ip_filter::blocked); ++ranges; } catch (...) {}
+    }
+    s->ses->set_ip_filter(filter);
+    return ranges;
 }
 
 const char *shoal_version(void) { return LIBTORRENT_VERSION; }

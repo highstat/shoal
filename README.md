@@ -29,6 +29,19 @@ Before any data is downloaded, Shoal reads the torrent's file list and stops it 
 
 A video packed in an archive is allowed with a warning. A blocked torrent shows the reason in plain words and has a "Download anyway" button. For magnet links the check runs as soon as the file list arrives; until then libtorrent is held in upload mode, so no file data is requested. The CLI smoke test checks this: the downloaded byte count stays at zero while a torrent is held.
 
+Watch plays the video in Shoal's own player, built on VLCKit, so MKV, AVI, HEVC and files that are still downloading all play, with embedded or side-by-side subtitles and a choice of audio track. You can switch to the system player or any app in Settings.
+
+Privacy and laptop rules, in Settings:
+
+- **VPN only.** All traffic is bound to the VPN device; when the VPN drops, everything pauses at once and router port mapping and local discovery stay off.
+- **Encryption** can be required for every peer connection.
+- **IP blocklist** from a P2P or eMule DAT list, by address or file, plain or gzip.
+- **Pause on battery** and **on a phone hotspot or in Low Data Mode**, and **slow down during calls** (when an app is using the microphone). A bar above the list says why downloads are held, with Resume Anyway where it makes sense.
+
+**Smart sorting** moves finished downloads out of the download folder: films to Movies, series to a folder per show and season (`TV Shows/Show/Season 1`), music to Music, apps to their own folder. Transfers keep sharing from the new place.
+
+**Feeds** (⇧⌘F) subscribe to RSS or Atom feeds with a word filter (`show 1080p -cam`). New matching items are added automatically and still go through the contents check; items already in a feed when you add it are skipped.
+
 The rest is what you'd expect from a Mac app:
 
 - adding magnet links from the browser, `.torrent` files from Finder, drag and drop, or ⌘V
@@ -76,12 +89,11 @@ Working: the engine, the contents check, the main window, the inspector, the men
 Not done yet:
 
 - Notarization. Releases are ad-hoc signed, so macOS asks to allow the first launch.
-- Rules from the plan: pause on battery, slow down during calls, only through VPN.
-- Feeds, Shortcuts, widgets and Spotlight.
+- Shortcuts, widgets and Spotlight.
 
 ## Credits
 
-Shoal is built on [libtorrent](https://www.libtorrent.org) by Arvid Norberg (BSD license). The mockup in `design/` uses frames from Big Buck Bunny and Sintel by the Blender Foundation (CC BY 3.0).
+Shoal is built on [libtorrent](https://www.libtorrent.org) by Arvid Norberg (BSD license). The player uses [VLCKit](https://code.videolan.org/videolan/VLCKit) by VideoLAN, linked dynamically and shipped unmodified under the LGPL 2.1 (see `Licenses/`); `scripts/fetch-vlckit.sh` downloads the exact binary release. The mockup in `design/` uses frames from Big Buck Bunny and Sintel by the Blender Foundation (CC BY 3.0).
 
 ## License
 

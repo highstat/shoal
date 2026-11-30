@@ -18,11 +18,13 @@ jobs:
           test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME doesn't match MARKETING_VERSION $version in project.yml"; exit 1; }
       - name: Install build tools
         run: brew install cmake ninja boost pkg-config xcodegen uv
-      - name: Cache static libtorrent and OpenSSL
+      - name: Cache static libtorrent, OpenSSL and VLCKit
         uses: actions/cache@v4
         with:
-          path: build/deps
-          key: deps-${{ hashFiles('scripts/build-deps.sh') }}
+          path: |
+            build/deps
+            build/vendor
+          key: deps-${{ hashFiles('scripts/build-deps.sh', 'scripts/fetch-vlckit.sh') }}
       - name: Build the disk image
         run: ./scripts/make-dmg.sh
       - name: Publish the release
@@ -33,4 +35,8 @@ jobs:
           if [ -f CHANGELOG.md ]; then
             notes="$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md)"
           fi
-          gh release create "$GITHUB_REF_NAME" dist/*.dmg --title "Shoal ${GITHUB_REF_NAME#v}" --notes "${notes:-Shoal ${GITHUB_REF_NAME#v}}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.dmg --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.dmg --title "Shoal ${GITHUB_REF_NAME#v}" --notes "${notes:-Shoal ${GITHUB_REF_NAME#v}}"
+          fi

@@ -37,8 +37,13 @@ targets:
       - App
       - Shared
       - Metadata
+      - path: Licenses
+        buildPhase: resources
     dependencies:
       - target: ShoalEngine
+      - framework: build/vendor/VLCKit.xcframework
+        embed: true
+        codeSign: true
       - target: ShoalPreview
         embed: true
     settings:

@@ -297,6 +297,24 @@ nonisolated final class Engine: @unchecked Sendable {
     func overrideTrust(_ id: String) { fire { shoal_override_trust($0, id) } }
     func setRateLimits(download: Int, upload: Int) { fire { shoal_set_rate_limits($0, Int32(download), Int32(upload)) } }
     func pauseAll(_ paused: Bool) { fire { shoal_pause_all($0, paused) } }
+    func setEncryption(required: Bool) { fire { shoal_set_encryption($0, required) } }
+    /// nil sends traffic through every interface.
+    func bind(interface name: String?) { fire { shoal_bind_interface($0, name ?? "") } }
+
+    func moveStorage(_ id: String, to folder: URL) async throws {
+        try await perform { session in
+            var message = [CChar](repeating: 0, count: 512)
+            guard shoal_move_storage(session, id, folder.path, &message, message.count) == 0 else {
+                throw EngineError(buffer: message)
+            }
+        }
+    }
+
+    /// Returns the number of blocked ranges, or nil if the file couldn't be read.
+    func setIPFilter(_ file: URL?) async -> Int? {
+        let count = (try? await perform { shoal_set_ip_filter($0, file?.path ?? "") }) ?? -1
+        return count < 0 ? nil : Int(count)
+    }
 
     /// Saves resume data and the session state, then frees the session. Blocks up to `timeout`.
     func shutdown(timeout: TimeInterval = 5) {

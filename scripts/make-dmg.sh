@@ -26,6 +26,9 @@ step() { printf '\033[2m==>\033[0m %s\n' "$*"; }
 step "Static universal libtorrent and OpenSSL"
 ./scripts/build-deps.sh
 
+step "VLCKit for the built-in player"
+./scripts/fetch-vlckit.sh
+
 step "Building Shoal $VERSION (arm64 + x86_64)"
 SHOAL_DEPS=1 ./scripts/gen-config.sh
 xcodegen generate --quiet

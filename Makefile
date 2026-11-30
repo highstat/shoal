@@ -6,6 +6,7 @@ CLI := $(DD)/Build/Products/Debug/shoal-cli
 .PHONY: project build run cli smoke clean deps dmg
 
 project:
+	./scripts/fetch-vlckit.sh
 	./scripts/gen-config.sh
 	xcodegen generate
 

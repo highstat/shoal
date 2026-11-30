@@ -29,6 +29,8 @@ struct ShoalApp: App {
                 .keyboardShortcut("v", modifiers: [.command, .shift])
                 Button("Import from Transmission…") { store.showTransmissionImport = true }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button("Feeds…") { Feeds.shared.showWindow = true }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
             }
             CommandMenu("Transfers") {
                 Button("Details") { store.showDetails.toggle() }

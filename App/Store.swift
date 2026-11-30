@@ -63,6 +63,8 @@ final class Transfer: Identifiable {
     var preferredVideo: FileSnapshot.ID?
     var selectedVideo: FileSnapshot.ID?
     var playable: FileSnapshot.ID?
+    /// Set when smart sorting moved the finished files.
+    var sortedTo: URL?
     @ObservationIgnored var refreshing = false
     @ObservationIgnored var lastFileUpdate = Date.distantPast
     @ObservationIgnored var lastProbe = Date.distantPast
@@ -129,7 +131,6 @@ final class Store {
     var search = ""
     var showAdd = false
     var showTransmissionImport = false
-    var playback: PlaybackRequest?
     var drafts: [ReviewSource] = []
     var showDetails = false
     var diagnosticsFor: String?
@@ -163,14 +164,17 @@ final class Store {
         #endif
         let port = defaults.integer(forKey: "listenPort")
         engine = Engine(stateDirectory: Self.stateDirectory, port: port > 0 ? port : 51413)
-        engine.setRateLimits(download: defaults.integer(forKey: "downloadLimitKB") * 1024,
-                             upload: defaults.integer(forKey: "uploadLimitKB") * 1024)
+        Rules.shared.attach(engine)
         engine.start { snaps, completed in
             Task { @MainActor in
                 Store.shared.apply(snaps)
-                completed.forEach { DownloadNotifications.shared.finished($0) }
+                completed.forEach {
+                    DownloadNotifications.shared.finished($0)
+                    Store.shared.sortFinished($0)
+                }
             }
         }
+        Task { @MainActor in Feeds.shared.start() }
     }
 
     // MARK: snapshots
@@ -243,6 +247,7 @@ final class Store {
               t.snap.state != .checking, let url = fileURL(video, in: t) else { t.playable = nil; return }
         if video.done == video.size { t.playable = video.id; return }
         guard video.verifiedPrefix >= video.playbackBuffer else { t.playable = nil; return }
+        if (UserDefaults.standard.string(forKey: "playbackPlayer") ?? "shoal") == "shoal" { t.playable = video.id; return }
         if t.probedFile == video.id && Date().timeIntervalSince(t.lastProbe) < 5 { return }
         t.probedFile = video.id
         t.lastProbe = Date()
@@ -388,9 +393,9 @@ final class Store {
         }
 
         let defaults = UserDefaults.standard
-        switch defaults.string(forKey: "playbackPlayer") {
+        switch defaults.string(forKey: "playbackPlayer") ?? "shoal" {
         case "shoal":
-            playback = PlaybackRequest(video: url, subtitle: subtitle(for: file, in: t))
+            PlayerWindows.show(PlaybackRequest(video: url, subtitle: subtitle(for: file, in: t)))
         case "custom":
             guard let path = defaults.string(forKey: "playbackApplication"), !path.isEmpty else {
                 alert = String(localized: "Choose a video player in Settings.")
@@ -427,7 +432,7 @@ final class Store {
     func applyLimits(downloadKB: Int, uploadKB: Int) {
         UserDefaults.standard.set(downloadKB, forKey: "downloadLimitKB")
         UserDefaults.standard.set(uploadKB, forKey: "uploadLimitKB")
-        engine.setRateLimits(download: downloadKB * 1024, upload: uploadKB * 1024)
+        Rules.shared.applyLimits()
     }
 
     func shutdown() { engine.shutdown(timeout: 5) }

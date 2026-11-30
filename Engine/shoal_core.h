@@ -127,6 +127,15 @@ void shoal_override_trust(shoal_session *s, const char *id);
 // Bytes per second; 0 means unlimited.
 void shoal_set_rate_limits(shoal_session *s, int download, int upload);
 void shoal_pause_all(shoal_session *s, bool paused);
+// Moves a transfer's files to folder (created if missing) and keeps sharing from there.
+int shoal_move_storage(shoal_session *s, const char *id, const char *folder, char *err, size_t len);
+// Accept only encrypted peer connections (true) or prefer them but allow plain ones (false).
+void shoal_set_encryption(shoal_session *s, bool required);
+// Sends all traffic through one network device (e.g. "utun4"); NULL or "" uses every interface.
+void shoal_bind_interface(shoal_session *s, const char *interface_name);
+// Loads a P2P or eMule DAT blocklist; returns the number of blocked ranges, -1 if unreadable.
+// NULL or "" clears the filter.
+int shoal_set_ip_filter(shoal_session *s, const char *path);
 const char *shoal_version(void);
 
 #ifdef __cplusplus

@@ -89,8 +89,9 @@ import XCTest
         let watch = app.buttons["Watch, sample.mp4"]
         XCTAssertTrue(watch.waitForExistence(timeout: 20))
         watch.click()
-        XCTAssertTrue(app.sheets.buttons["Done"].waitForExistence(timeout: 8))
-        app.sheets.buttons["Done"].click()
+        let player = app.windows["sample.mp4"]
+        XCTAssertTrue(player.waitForExistence(timeout: 8))
+        player.buttons[XCUIIdentifierCloseWindow].click()
         let stalled = try torrent("episode-02.mp4", data: Data(repeating: 88, count: 16384), in: root)
         try await add(stalled)
         let refresh = app.buttons["Refresh Peers, episode-02.mp4"]
@@ -172,8 +173,9 @@ import XCTest
         picker.click()
         app.menuItems["02.mp4"].click()
         watch.click()
-        XCTAssertTrue(app.sheets.staticTexts["02.mp4"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.sheets.descendants(matching: .any)["Subtitles"].exists)
+        let episode = app.windows["02.mp4"]
+        XCTAssertTrue(episode.waitForExistence(timeout: 8))
+        XCTAssertTrue(episode.descendants(matching: .any)["Subtitles"].exists)
         XCTAssertEqual(try Data(contentsOf: media.appendingPathComponent("Series/02.en.srt")), subtitles)
     }
 
