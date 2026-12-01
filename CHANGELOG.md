@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
-- App Updates (⇧⌘U): checks the apps in Applications against their developer's Sparkle feed, the Mac App Store and Homebrew; shows what's new and downloads the developer's own file into your download folder, marked for Gatekeeper and checked with VirusTotal when a key is set. Skip a version, or check once a day.
+- App Updates, a beta that is off by default. Turn it on in Settings › General › Beta to get it in the sidebar and under File (⇧⌘U). It checks the apps in Applications against their developer's Sparkle feed, the Mac App Store and Homebrew; shows what's new and downloads the developer's own file into your download folder, marked for Gatekeeper and checked with VirusTotal when a key is set. Skip a version, or check once a day.
 
 ## 0.2.0
 
