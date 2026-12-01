@@ -6,6 +6,7 @@ import UserNotifications
 struct ShoalApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var store = Store.shared
+    @AppStorage(AppUpdates.enabledKey) private var appUpdates = false
 
     var body: some Scene {
         Window("Shoal", id: "main") {
@@ -31,8 +32,10 @@ struct ShoalApp: App {
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Feeds…") { Feeds.shared.showWindow = true }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
-                Button("App Updates…") { AppUpdates.shared.showWindow = true }
-                    .keyboardShortcut("u", modifiers: [.command, .shift])
+                if appUpdates {
+                    Button("App Updates…") { AppUpdates.shared.showWindow = true }
+                        .keyboardShortcut("u", modifiers: [.command, .shift])
+                }
                 Button("Check a File with VirusTotal…") {
                     let panel = NSOpenPanel()
                     panel.canChooseDirectories = false

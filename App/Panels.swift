@@ -77,6 +77,7 @@ private struct GeneralSettings: View {
     @AppStorage("listenPort") private var port = 51413
     @AppStorage("playbackPlayer") private var playbackPlayer = "shoal"
     @AppStorage("playbackApplication") private var playbackApplication = ""
+    @AppStorage(AppUpdates.enabledKey) private var appUpdates = false
     @State private var handlerMessage: String?
 
     var body: some View {
@@ -136,6 +137,15 @@ private struct GeneralSettings: View {
             Section("Default app") {
                 Button("Open Magnet Links and .torrent Files with Shoal") { makeDefault() }
                 if let handlerMessage { Text(handlerMessage).font(.caption).foregroundStyle(.secondary) }
+            }
+            Section("Beta") {
+                Toggle("Show App Updates", isOn: $appUpdates)
+                Text("Finds newer versions of the apps in Applications from their developers, the App Store and Homebrew. Still in testing.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .onChange(of: appUpdates) { _, on in
+                if !on { AppUpdates.shared.showWindow = false }
+                AppUpdates.shared.start()
             }
         }
         .task { await notifications.refreshSettings() }

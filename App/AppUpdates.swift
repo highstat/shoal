@@ -415,6 +415,9 @@ final class AppUpdates {
     static let shared = AppUpdates()
 
     var showWindow = false
+    /// App Updates is a beta: hidden, and never checking, until it is turned on in Settings.
+    static let enabledKey = "betaAppUpdates"
+    static var enabled: Bool { UserDefaults.standard.bool(forKey: enabledKey) }
     private(set) var apps: [InstalledApp] = []
     private(set) var status: [String: AppStatus] = [:]
     private(set) var checking = false
@@ -455,7 +458,7 @@ final class AppUpdates {
     func start() {
         timer?.invalidate()
         timer = nil
-        guard autoCheck else { return }
+        guard Self.enabled, autoCheck else { return }
         checkIfStale(after: 86_400)
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
             MainActor.assumeIsolated { AppUpdates.shared.checkIfStale(after: 86_400) }

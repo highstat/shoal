@@ -122,6 +122,7 @@ struct ContentView: View {
 
 struct SidebarView: View {
     @Environment(Store.self) private var store
+    @AppStorage(AppUpdates.enabledKey) private var appUpdates = false
     @FocusState private var focused: Bool
 
     private var items: [SidebarItem] {
@@ -144,7 +145,7 @@ struct SidebarView: View {
                     ForEach(kinds) { k in NavRow(item: .kind(k), title: k.title, symbol: k.symbol) }
                 }
                 FeedsButton().padding(.top, 14)
-                UpdatesButton()
+                if appUpdates { UpdatesButton() }
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
         }

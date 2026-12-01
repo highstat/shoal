@@ -619,6 +619,16 @@
         }
       }
     },
+    "Beta": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бета"
+          }
+        }
+      }
+    },
     "Blocked": {
       "localizations": {
         "ru": {
@@ -1505,6 +1515,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Фильтр: нужные слова, -слово чтобы исключить"
+          }
+        }
+      }
+    },
+    "Finds newer versions of the apps in Applications from their developers, the App Store and Homebrew. Still in testing.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ищет новые версии программ из папки «Программы» у разработчиков, в App Store и Homebrew. Пока в тестировании."
           }
         }
       }
@@ -3235,6 +3255,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shoal отправляет только отпечаток SHA-256 каждого файла. Сам файл загружается, только если вы так решите: VirusTotal передаёт загрузки компаниям по безопасности. Бесплатный ключ позволяет 4 проверки в минуту и 500 в сутки."
+          }
+        }
+      }
+    },
+    "Show App Updates": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать «Обновления приложений»"
           }
         }
       }
