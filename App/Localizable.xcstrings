@@ -91,6 +91,16 @@
         }
       }
     },
+    "%lld of 64 characters": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld из 64 символов"
+          }
+        }
+      }
+    },
     "%lld on the move": {
       "localizations": {
         "ru": {
@@ -153,12 +163,6 @@
     },
     "%lld transfers": {
       "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Загрузок: %lld"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -175,6 +179,12 @@
                 }
               }
             }
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузок: %lld"
           }
         }
       }
@@ -195,6 +205,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скачано %lld%%"
+          }
+        }
+      }
+    },
+    "1. Create a free account at virustotal.com.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Бесплатно зарегистрируйтесь на virustotal.com."
+          }
+        }
+      }
+    },
+    "2. Open your profile menu and choose API key.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. Откройте меню профиля и выберите API key."
+          }
+        }
+      }
+    },
+    "3. Copy the key and paste it above.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. Скопируйте ключ и вставьте его выше."
+          }
+        }
+      }
+    },
+    "A VirusTotal API key is 64 characters: digits and the letters a to f.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ VirusTotal состоит из 64 символов: цифр и букв от a до f."
           }
         }
       }
@@ -259,12 +309,32 @@
         }
       }
     },
+    "Add API Key…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить ключ API…"
+          }
+        }
+      }
+    },
     "Add Feed": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Добавить ленту"
+          }
+        }
+      }
+    },
+    "Add Key…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить ключ…"
           }
         }
       }
@@ -309,12 +379,12 @@
         }
       }
     },
-    "Add a VirusTotal API key in Settings › Privacy.": {
+    "Add a VirusTotal API key in Settings › VirusTotal.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добавьте ключ API VirusTotal в Настройках › Приватность."
+            "value": "Добавьте ключ API VirusTotal в Настройках › VirusTotal."
           }
         }
       }
@@ -464,7 +534,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Спрашиваю VirusTotal…"
+            "value": "Запрос к VirusTotal…"
           }
         }
       }
@@ -619,6 +689,16 @@
         }
       }
     },
+    "Check and Save": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить и сохранить"
+          }
+        }
+      }
+    },
     "Check programs and archives when they finish": {
       "localizations": {
         "ru": {
@@ -675,6 +755,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Проверяем файлы на диске"
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка…"
           }
         }
       }
@@ -875,6 +965,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не удалось перенести «%1$@» в %2$@: %3$@"
+          }
+        }
+      }
+    },
+    "Couldn't reach VirusTotal to check the key: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось связаться с VirusTotal, чтобы проверить ключ: %@"
           }
         }
       }
@@ -1345,16 +1445,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Основные"
-          }
-        }
-      }
-    },
-    "Get a free key at virustotal.com": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Получить бесплатный ключ на virustotal.com"
           }
         }
       }
@@ -1999,6 +2089,16 @@
         }
       }
     },
+    "Open the API key page": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть страницу с ключом"
+          }
+        }
+      }
+    },
     "Options": {
       "localizations": {
         "ru": {
@@ -2045,6 +2145,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вставьте magnet-ссылку или выберите файл .torrent. Shoal проверит, что внутри, прежде чем что-то скачать."
+          }
+        }
+      }
+    },
+    "Paste your 64-character key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте ключ из 64 символов"
           }
         }
       }
@@ -2629,6 +2739,16 @@
         }
       }
     },
+    "Save Without Checking": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить без проверки"
+          }
+        }
+      }
+    },
     "Save to": {
       "localizations": {
         "ru": {
@@ -2645,6 +2765,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранён в Связке ключей"
+          }
+        }
+      }
+    },
+    "Saved in your keychain and working.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранён в связке ключей и работает."
+          }
+        }
+      }
+    },
+    "Saved key ending in %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённый ключ, оканчивается на %@"
           }
         }
       }
@@ -2849,12 +2989,12 @@
         }
       }
     },
-    "Shoal sends only each file's SHA-256 fingerprint. A file is uploaded only when you choose to, because VirusTotal shares uploads with security companies. The free key allows 4 lookups a minute.": {
+    "Shoal sends only each file's SHA-256 fingerprint. A file is uploaded only when you choose to, because VirusTotal shares uploads with security companies. The free key allows 4 lookups a minute and 500 a day.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shoal отправляет только отпечаток SHA-256 каждого файла. Сам файл загружается, только если вы так решите: VirusTotal передаёт загрузки компаниям по безопасности. Бесплатный ключ позволяет 4 проверки в минуту."
+            "value": "Shoal отправляет только отпечаток SHA-256 каждого файла. Сам файл загружается, только если вы так решите: VirusTotal передаёт загрузки компаниям по безопасности. Бесплатный ключ позволяет 4 проверки в минуту и 500 в сутки."
           }
         }
       }
@@ -3499,6 +3639,16 @@
         }
       }
     },
+    "VirusTotal rejected this key. Enter a new one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal отклонил этот ключ. Введите новый."
+          }
+        }
+      }
+    },
     "VirusTotal sent an unexpected answer.": {
       "localizations": {
         "ru": {
@@ -3595,6 +3745,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Когда соотношение достигнет"
+          }
+        }
+      }
+    },
+    "Your API key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш ключ API"
           }
         }
       }

@@ -195,7 +195,7 @@ private struct RuleBanner: View {
             if let hold = rules.active {
                 bar(symbol: symbol(hold), text: message(hold)) {
                     if hold == .vpnMissing {
-                        Button("Privacy Settings…") { openSettings() }
+                        Button("Privacy Settings…") { openSettings(.privacy) }
                     } else {
                         Button("Resume Anyway") { rules.resumeAnyway() }
                     }

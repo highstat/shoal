@@ -44,7 +44,9 @@ enum VTState: Equatable {
 }
 
 nonisolated struct VTError: LocalizedError, Sendable {
+    enum Kind: Sendable { case rejectedKey, quota, unexpected, other }
     let message: String
+    var kind: Kind = .other
     var errorDescription: String? { message }
 }
 
@@ -111,9 +113,9 @@ actor VTClient {
         let code = (json["error"] as? [String: Any])?["code"] as? String ?? ""
         switch (status, code) {
         case (401, _), (_, "WrongCredentialsError"):
-            throw VTError(message: String(localized: "VirusTotal rejected the API key."))
+            throw VTError(message: String(localized: "VirusTotal rejected the API key."), kind: .rejectedKey)
         case (429, _), (_, "QuotaExceededError"):
-            throw VTError(message: String(localized: "VirusTotal's request limit was reached. Try again in a minute."))
+            throw VTError(message: String(localized: "VirusTotal's request limit was reached. Try again in a minute."), kind: .quota)
         default:
             throw VTError(message: String(localized: "VirusTotal answered \(status)."))
         }
@@ -125,7 +127,7 @@ actor VTClient {
         if status == 404 { return nil }
         guard let attributes = (json["data"] as? [String: Any])?["attributes"] as? [String: Any],
               let stats = attributes["last_analysis_stats"] as? [String: Int] else {
-            throw VTError(message: String(localized: "VirusTotal sent an unexpected answer."))
+            throw VTError(message: String(localized: "VirusTotal sent an unexpected answer."), kind: .unexpected)
         }
         // An empty analysis (still queued after an upload) has no engines yet.
         let total = stats.values.reduce(0, +) - (stats["type-unsupported"] ?? 0) - (stats["timeout"] ?? 0) - (stats["failure"] ?? 0)
@@ -197,6 +199,20 @@ final class VirusTotal {
     /// State per file path.
     private(set) var states: [String: VTState] = [:]
     private(set) var hasKey = Keychain.read("virustotal") != nil
+    /// VirusTotal turned the saved key down during a check; Settings asks for a new one.
+    private(set) var keyRejected = false
+    /// Progress of checking a key before it is saved.
+    private(set) var keyCheck: KeyCheck = .idle
+
+    enum KeyCheck: Equatable {
+        case idle, checking
+        case failed(String)
+        /// VirusTotal couldn't be reached, so the key is unchecked; it can still be saved.
+        case unreachable(String)
+    }
+
+    /// EICAR's test file: every key may look it up, and VirusTotal always knows it.
+    nonisolated static let probeHash = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
     @ObservationIgnored private var cache: [String: VTVerdict] = [:]
     @ObservationIgnored private var hashes: [String: String] = [:]
     @ObservationIgnored private var running: Set<String> = []
@@ -227,6 +243,49 @@ final class VirusTotal {
         let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines)
         Keychain.write(trimmed, account: "virustotal")
         hasKey = Keychain.read("virustotal") != nil
+        keyRejected = false
+        keyCheck = .idle
+        // Lookups that failed for want of a key can run again.
+        states = states.filter { if case .failed = $0.value { false } else { true } }
+    }
+
+    /// The last characters of the saved key, so people can tell which key is in use.
+    var keyHint: String? { Keychain.read("virustotal").map { "••••••••" + $0.suffix(4) } }
+
+    /// VirusTotal keys are 64 hexadecimal characters.
+    nonisolated static func plausibleKey(_ key: String) -> Bool {
+        key.count == 64 && key.allSatisfy(\.isHexDigit)
+    }
+
+    func resetKeyCheck() { if keyCheck != .checking { keyCheck = .idle } }
+
+    /// Tries the key with one lookup and saves it only if VirusTotal accepts it, so a typo shows
+    /// up here rather than as failed checks later. Returns true when saved.
+    @discardableResult
+    func verifyAndSave(_ raw: String) async -> Bool {
+        let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.plausibleKey(key) else {
+            keyCheck = .failed(String(localized: "A VirusTotal API key is 64 characters: digits and the letters a to f."))
+            return false
+        }
+        guard keyCheck != .checking else { return false }
+        keyCheck = .checking
+        do {
+            _ = try await VTClient.shared.lookup(Self.probeHash, key: key)
+        } catch let error as VTError {
+            switch error.kind {
+            case .rejectedKey, .other:
+                keyCheck = .failed(error.message)
+                return false
+            case .quota, .unexpected:
+                break  // VirusTotal accepted the key and answered
+            }
+        } catch {
+            keyCheck = .unreachable(String(localized: "Couldn't reach VirusTotal to check the key: \(error.localizedDescription)"))
+            return false
+        }
+        setKey(key)
+        return true
     }
 
     func state(for file: URL) -> VTState? { states[file.standardizedFileURL.path] }
@@ -254,7 +313,7 @@ final class VirusTotal {
         guard !running.contains(path) else { return }
         if !force, case .verdict = states[path] { return }
         guard let key = Keychain.read("virustotal") else {
-            states[path] = .failed(String(localized: "Add a VirusTotal API key in Settings › Privacy."))
+            states[path] = .failed(String(localized: "Add a VirusTotal API key in Settings › VirusTotal."))
             return
         }
         running.insert(path)
@@ -275,6 +334,7 @@ final class VirusTotal {
                     states[path] = .unknown(sha256: sha)
                 }
             } catch {
+                if (error as? VTError)?.kind == .rejectedKey { keyRejected = true }
                 states[path] = .failed(error.localizedDescription)
             }
         }
@@ -302,6 +362,7 @@ final class VirusTotal {
                     states[path] = .failed(String(localized: "The analysis is taking long. Check again later."))
                 }
             } catch {
+                if (error as? VTError)?.kind == .rejectedKey { keyRejected = true }
                 states[path] = .failed(error.localizedDescription)
             }
         }
@@ -408,6 +469,7 @@ struct VTFileRow: View {
 /// Checks any file on disk, from the File menu.
 struct VTCheckSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openSettings) private var openSettings
     let file: URL
 
     var body: some View {
@@ -415,6 +477,9 @@ struct VTCheckSheet: View {
             Text("VirusTotal").font(.title2.weight(.semibold))
             VTFileRow(file: file).padding(12).shoalBox()
             HStack {
+                if !VirusTotal.shared.hasKey || VirusTotal.shared.keyRejected {
+                    Button("Add API Key…") { dismiss(); openSettings(.virusTotal) }.buttonStyle(ShoalButtonStyle())
+                }
                 Spacer()
                 Button("Done") { dismiss() }.buttonStyle(ShoalButtonStyle()).keyboardShortcut(.cancelAction)
             }
@@ -422,5 +487,6 @@ struct VTCheckSheet: View {
         .padding(24)
         .frame(width: 520)
         .onAppear { VirusTotal.shared.check(file) }
+        .onChange(of: VirusTotal.shared.hasKey) { _, has in if has { VirusTotal.shared.check(file, force: true) } }
     }
 }

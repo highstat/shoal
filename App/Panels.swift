@@ -43,13 +43,28 @@ struct AddSheet: View {
 
 }
 
+enum SettingsTab: String {
+    case general, privacy, rules, sorting, virusTotal
+}
+
+extension OpenSettingsAction {
+    /// Opens Settings on a given tab, or switches the open window to it.
+    func callAsFunction(_ tab: SettingsTab) {
+        UserDefaults.standard.set(tab.rawValue, forKey: "settingsTab")
+        callAsFunction()
+    }
+}
+
 struct SettingsView: View {
+    @AppStorage("settingsTab") private var tab = SettingsTab.general.rawValue
+
     var body: some View {
-        TabView {
-            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
-            PrivacySettings().tabItem { Label("Privacy", systemImage: "lock.shield") }
-            RulesSettings().tabItem { Label("Rules", systemImage: "laptopcomputer") }
-            SortingSettings().tabItem { Label("Sorting", systemImage: "folder") }
+        TabView(selection: $tab) {
+            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag(SettingsTab.general.rawValue)
+            PrivacySettings().tabItem { Label("Privacy", systemImage: "lock.shield") }.tag(SettingsTab.privacy.rawValue)
+            VirusTotalSettings().tabItem { Label("VirusTotal", systemImage: "checkmark.shield") }.tag(SettingsTab.virusTotal.rawValue)
+            RulesSettings().tabItem { Label("Rules", systemImage: "laptopcomputer") }.tag(SettingsTab.rules.rawValue)
+            SortingSettings().tabItem { Label("Sorting", systemImage: "folder") }.tag(SettingsTab.sorting.rawValue)
         }
         .frame(width: 540)
     }
@@ -202,7 +217,6 @@ private struct PrivacySettings: View {
             } footer: {
                 Text("Peers from listed address ranges are never connected.")
             }
-            VirusTotalSettings()
         }
         .formStyle(.grouped)
         .padding(.vertical, 8)
@@ -250,36 +264,104 @@ private struct CompletionScriptSettings: View {
     }
 }
 
+/// Your own VirusTotal key: pasted here, checked with one lookup, kept in the Keychain.
 private struct VirusTotalSettings: View {
     @AppStorage("virusTotalAuto") private var auto = true
     @State private var key = ""
     @State private var editing = false
+    @FocusState private var keyFocused: Bool
+
+    private var trimmed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         let vt = VirusTotal.shared
-        Section {
-            if vt.hasKey && !editing {
-                LabeledContent("API key") {
-                    HStack {
-                        Text("Saved in your keychain").foregroundStyle(.secondary)
-                        Button("Change") { editing = true }
-                        Button("Remove", role: .destructive) { vt.setKey(nil) }
+        Form {
+            Section {
+                if vt.hasKey && !editing {
+                    LabeledContent("API key") {
+                        HStack(spacing: 8) {
+                            Text(vt.keyHint ?? "").font(.body.monospaced()).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("Saved key ending in \(String(vt.keyHint?.suffix(4) ?? ""))"))
+                            Button("Change") { editing = true; key = ""; vt.resetKeyCheck(); keyFocused = true }
+                            Button("Remove", role: .destructive) { vt.setKey(nil) }
+                        }
+                    }
+                    if vt.keyRejected {
+                        Label("VirusTotal rejected this key. Enter a new one.", systemImage: "exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(.red)
+                    } else {
+                        Label("Saved in your keychain and working.", systemImage: "checkmark")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                } else {
+                    SecureField("API key", text: $key, prompt: Text("Paste your 64-character key"))
+                        .focused($keyFocused)
+                        .onSubmit(save)
+                        .onChange(of: key) { vt.resetKeyCheck() }
+                        .disabled(vt.keyCheck == .checking)
+                    HStack(spacing: 8) {
+                        status(vt.keyCheck)
+                        Spacer(minLength: 8)
+                        if editing {
+                            Button("Cancel") { editing = false; key = ""; vt.resetKeyCheck() }
+                                .disabled(vt.keyCheck == .checking)
+                        }
+                        if case .unreachable = vt.keyCheck {
+                            Button("Save Without Checking") { vt.setKey(trimmed); finish() }
+                        }
+                        Button(vt.keyCheck == .checking ? "Checking…" : "Check and Save", action: save)
+                            .buttonStyle(ShoalButtonStyle(prominent: true, busy: vt.keyCheck == .checking))
+                            .disabled(trimmed.isEmpty || vt.keyCheck == .checking)
+                            .keyboardShortcut(.defaultAction)
                     }
                 }
-            } else {
-                HStack {
-                    SecureField("VirusTotal API key", text: $key)
-                    Button("Save") { vt.setKey(key); key = ""; editing = false }
-                        .disabled(key.trimmingCharacters(in: .whitespaces).count < 32)
+            } header: {
+                Text("Your API key")
+            } footer: {
+                if !vt.hasKey || editing {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("1. Create a free account at virustotal.com.")
+                        Text("2. Open your profile menu and choose API key.")
+                        Text("3. Copy the key and paste it above.")
+                        Link("Open the API key page", destination: URL(string: "https://www.virustotal.com/gui/my-apikey")!)
+                            .foregroundStyle(.primary).underline().padding(.top, 2)
+                    }
                 }
-                Link("Get a free key at virustotal.com", destination: URL(string: "https://www.virustotal.com/gui/my-apikey")!)
             }
-            Toggle("Check programs and archives when they finish", isOn: $auto).disabled(!vt.hasKey)
-        } header: {
-            Text("VirusTotal")
-        } footer: {
-            Text("Shoal sends only each file's SHA-256 fingerprint. A file is uploaded only when you choose to, because VirusTotal shares uploads with security companies. The free key allows 4 lookups a minute.")
+            Section {
+                Toggle("Check programs and archives when they finish", isOn: $auto).disabled(!vt.hasKey)
+            } footer: {
+                Text("Shoal sends only each file's SHA-256 fingerprint. A file is uploaded only when you choose to, because VirusTotal shares uploads with security companies. The free key allows 4 lookups a minute and 500 a day.")
+            }
         }
+        .formStyle(.grouped)
+        .padding(.vertical, 8)
+        .onAppear { if !vt.hasKey { keyFocused = true } }
+    }
+
+    @ViewBuilder
+    private func status(_ check: VirusTotal.KeyCheck) -> some View {
+        switch check {
+        case .idle:
+            if !trimmed.isEmpty && !VirusTotal.plausibleKey(trimmed) {
+                Text("\(trimmed.count) of 64 characters").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            }
+        case .checking:
+            Text("Asking VirusTotal…").font(.callout).foregroundStyle(.secondary)
+        case .failed(let message), .unreachable(let message):
+            Text(message).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func save() {
+        let candidate = trimmed
+        guard !candidate.isEmpty else { return }
+        Task { if await VirusTotal.shared.verifyAndSave(candidate) { finish() } }
+    }
+
+    private func finish() {
+        key = ""
+        editing = false
     }
 }
 

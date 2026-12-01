@@ -72,7 +72,7 @@ struct TransferIssueView: View {
                     if !Task.isCancelled { refreshed = false }
                 }
             case .limited:
-                Button("Open Speed Settings") { openSettings() }
+                Button("Open Speed Settings") { openSettings(.general) }
             case .checking, .noFiles, .waiting:
                 EmptyView()
             }

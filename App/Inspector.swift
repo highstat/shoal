@@ -322,7 +322,7 @@ private struct VirusTotalSection: View {
                     Text("Add your free VirusTotal API key to check the programs in this download.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Button("Settings…") { openSettings() }.buttonStyle(ShoalButtonStyle()).controlSize(.small)
+                    Button("Add Key…") { openSettings(.virusTotal) }.buttonStyle(ShoalButtonStyle()).controlSize(.small)
                 }
             }
             ForEach(programs.prefix(8)) { f in
