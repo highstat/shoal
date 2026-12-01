@@ -31,6 +31,16 @@
         }
       }
     },
+    "%@ · skipped %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · пропущена %@"
+          }
+        }
+      }
+    },
     "%lld added": {
       "localizations": {
         "ru": {
@@ -195,6 +205,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Добавлено на проверку: %lld"
+          }
+        }
+      }
+    },
+    "%lld updates": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновлений: %lld"
           }
         }
       }
@@ -499,6 +519,36 @@
         }
       }
     },
+    "App Store": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store"
+          }
+        }
+      }
+    },
+    "App Updates": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновления приложений"
+          }
+        }
+      }
+    },
+    "App Updates…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновления приложений…"
+          }
+        }
+      }
+    },
     "Apply Limits": {
       "localizations": {
         "ru": {
@@ -609,6 +659,16 @@
         }
       }
     },
+    "Can't check · %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не проверить · %lld"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "ru": {
@@ -699,6 +759,16 @@
         }
       }
     },
+    "Check once a day": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверять раз в день"
+          }
+        }
+      }
+    },
     "Check programs and archives when they finish": {
       "localizations": {
         "ru": {
@@ -735,6 +805,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Проверить в VirusTotal"
+          }
+        }
+      }
+    },
+    "Checked %@ · %lld apps": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверено %@ · приложений: %lld"
+          }
+        }
+      }
+    },
+    "Checked %lld of %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверено %lld из %lld"
           }
         }
       }
@@ -899,6 +989,16 @@
         }
       }
     },
+    "Collapsed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свёрнуто"
+          }
+        }
+      }
+    },
     "Connected": {
       "localizations": {
         "ru": {
@@ -945,6 +1045,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Содержимое проверено"
+          }
+        }
+      }
+    },
+    "Copy Download Link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать ссылку на загрузку"
           }
         }
       }
@@ -1019,6 +1129,16 @@
         }
       }
     },
+    "Developer feed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Канал разработчика"
+          }
+        }
+      }
+    },
     "Diagnostics": {
       "localizations": {
         "ru": {
@@ -1055,6 +1175,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скачать"
+          }
+        }
+      }
+    },
+    "Download %@ %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачать %@ %@"
           }
         }
       }
@@ -1189,6 +1319,16 @@
         }
       }
     },
+    "Downloading…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка…"
+          }
+        }
+      }
+    },
     "Downloads": {
       "localizations": {
         "ru": {
@@ -1259,12 +1399,32 @@
         }
       }
     },
+    "Everything is up to date.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё обновлено."
+          }
+        }
+      }
+    },
     "Everything received": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Всё получено"
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Развёрнуто"
           }
         }
       }
@@ -1489,6 +1649,16 @@
         }
       }
     },
+    "Hide what's new in %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть, что нового в %@"
+          }
+        }
+      }
+    },
     "Hides BitTorrent traffic from networks that slow it down. You may connect to fewer people.": {
       "localizations": {
         "ru": {
@@ -1515,6 +1685,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Внутри «%@» — программа в торренте, который выглядит как видео. Ничего не скачано."
+          }
+        }
+      }
+    },
+    "Homebrew": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Homebrew"
           }
         }
       }
@@ -1669,6 +1849,16 @@
         }
       }
     },
+    "Looking for apps…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ищу приложения…"
+          }
+        }
+      }
+    },
     "Looking for downloads…": {
       "localizations": {
         "ru": {
@@ -1795,6 +1985,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новые записи, подходящие под фильтр, качаются сами и тоже проходят проверку содержимого. То, что уже было в ленте, пропускается."
+          }
+        }
+      }
+    },
+    "Newer versions of your apps from their developers, the App Store and Homebrew": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новые версии ваших приложений от разработчиков, из App Store и Homebrew"
           }
         }
       }
@@ -1939,6 +2139,16 @@
         }
       }
     },
+    "Not checked yet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё не проверялось."
+          }
+        }
+      }
+    },
     "Not connected": {
       "localizations": {
         "ru": {
@@ -2045,6 +2255,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Open %@ in the App Store": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть %@ в App Store"
           }
         }
       }
@@ -2509,6 +2729,16 @@
         }
       }
     },
+    "Release Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список изменений"
+          }
+        }
+      }
+    },
     "Remove": {
       "localizations": {
         "ru": {
@@ -2969,6 +3199,16 @@
         }
       }
     },
+    "Shoal compares the apps in Applications with their developer's update feed, the Mac App Store and Homebrew. Downloads come from the developer's own address.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shoal сверяет приложения из папки «Программы» с каналом обновлений разработчика, Mac App Store и Homebrew. Загрузка идёт с адреса самого разработчика."
+          }
+        }
+      }
+    },
     "Shoal found something that often means malware. Only continue if you trust where this torrent came from.": {
       "localizations": {
         "ru": {
@@ -2995,6 +3235,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shoal отправляет только отпечаток SHA-256 каждого файла. Сам файл загружается, только если вы так решите: VirusTotal передаёт загрузки компаниям по безопасности. Бесплатный ключ позволяет 4 проверки в минуту и 500 в сутки."
+          }
+        }
+      }
+    },
+    "Show App in Finder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать приложение в Finder"
           }
         }
       }
@@ -3029,6 +3279,16 @@
         }
       }
     },
+    "Show what's new in %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать, что нового в %@"
+          }
+        }
+      }
+    },
     "Showing the first 5,000 files.": {
       "localizations": {
         "ru": {
@@ -3055,6 +3315,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Боковая панель"
+          }
+        }
+      }
+    },
+    "Skip This Version": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропустить эту версию"
           }
         }
       }
@@ -3199,6 +3469,16 @@
         }
       }
     },
+    "The answer was too large.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ответ слишком большой."
+          }
+        }
+      }
+    },
     "The apparent video is inside the archive “%@”.": {
       "localizations": {
         "ru": {
@@ -3329,6 +3609,16 @@
         }
       }
     },
+    "The update feed lists no versions for this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В канале обновлений нет версий для этого Мака."
+          }
+        }
+      }
+    },
     "The video could not be opened.": {
       "localizations": {
         "ru": {
@@ -3355,6 +3645,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Затем"
+          }
+        }
+      }
+    },
+    "These apps have no update feed Shoal can read and aren't in the App Store or Homebrew, or their source didn't answer.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У этих приложений нет канала обновлений, который Shoal может прочитать, их нет в App Store и Homebrew, или источник не ответил."
           }
         }
       }
@@ -3425,6 +3725,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Обновите список пиров. Для загрузки нужен хотя бы один доступный пир."
+          }
+        }
+      }
+    },
+    "Up to date · %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Актуальные · %lld"
+          }
+        }
+      }
+    },
+    "Updates · %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновления · %lld"
           }
         }
       }
@@ -3725,6 +4045,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Смотреть"
+          }
+        }
+      }
+    },
+    "Website": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайт"
+          }
+        }
+      }
+    },
+    "What's new": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что нового"
           }
         }
       }

@@ -170,7 +170,7 @@ final class Store {
                 }
             }
         }
-        Task { @MainActor in Feeds.shared.start() }
+        Task { @MainActor in Feeds.shared.start(); AppUpdates.shared.start() }
     }
 
     // MARK: snapshots

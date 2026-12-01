@@ -31,6 +31,8 @@ struct ShoalApp: App {
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Feeds…") { Feeds.shared.showWindow = true }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
+                Button("App Updates…") { AppUpdates.shared.showWindow = true }
+                    .keyboardShortcut("u", modifiers: [.command, .shift])
                 Button("Check a File with VirusTotal…") {
                     let panel = NSOpenPanel()
                     panel.canChooseDirectories = false

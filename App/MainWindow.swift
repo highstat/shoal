@@ -92,6 +92,7 @@ struct ContentView: View {
             VTCheckSheet(file: $0.url)
         }
         .sheet(isPresented: Binding(get: { Feeds.shared.showWindow }, set: { Feeds.shared.showWindow = $0 })) { FeedsView() }
+        .sheet(isPresented: Binding(get: { AppUpdates.shared.showWindow }, set: { AppUpdates.shared.showWindow = $0 })) { AppUpdatesView() }
         .alert("Shoal", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -143,6 +144,7 @@ struct SidebarView: View {
                     ForEach(kinds) { k in NavRow(item: .kind(k), title: k.title, symbol: k.symbol) }
                 }
                 FeedsButton().padding(.top, 14)
+                UpdatesButton()
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
         }
@@ -181,6 +183,29 @@ private struct FeedsButton: View {
         .buttonStyle(.plain)
         .onHover { hover = $0 }
         .help("RSS feeds that download new episodes automatically")
+    }
+}
+
+/// Opens App Updates; shows how many apps have an update.
+private struct UpdatesButton: View {
+    @State private var hover = false
+    var body: some View {
+        let count = AppUpdates.shared.available.count
+        Button { AppUpdates.shared.showWindow = true } label: {
+            HStack(spacing: 9) {
+                Image(systemName: "arrow.down.app").font(.system(size: 13)).foregroundStyle(ShoalPalette.muted).frame(width: 18)
+                Text("App Updates").foregroundStyle(ShoalPalette.ink)
+                Spacer(minLength: 6)
+                if count > 0 { Counter(value: count) }
+            }
+            .padding(.horizontal, 10).frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hover ? ShoalPalette.ink.opacity(0.05) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help("Newer versions of your apps from their developers, the App Store and Homebrew")
+        .accessibilityValue(count > 0 ? Text("\(count) updates") : Text(""))
     }
 }
 

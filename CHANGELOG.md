@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- App Updates (⇧⌘U): checks the apps in Applications against their developer's Sparkle feed, the Mac App Store and Homebrew; shows what's new and downloads the developer's own file into your download folder, marked for Gatekeeper and checked with VirusTotal when a key is set. Skip a version, or check once a day.
+
 ## 0.2.0
 
 - Settings › VirusTotal: paste your own API key, checked with one lookup before it is saved; shows the saved key's last characters, warns when VirusTotal rejects it, and links straight to the key page.
