@@ -144,11 +144,6 @@ final class Store {
     @ObservationIgnored let engine: Engine
 
     static var stateDirectory: URL {
-        #if DEBUG
-        if let root = ProcessInfo.processInfo.environment["SHOAL_TEST_ROOT"] {
-            return URL(fileURLWithPath: root).appendingPathComponent("state")
-        }
-        #endif
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Shoal", isDirectory: true)
     }
 
@@ -157,11 +152,6 @@ final class Store {
         let saved = defaults.string(forKey: "downloadFolder")
         downloadFolder = saved.map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-        #if DEBUG
-        if let root = ProcessInfo.processInfo.environment["SHOAL_TEST_ROOT"] {
-            downloadFolder = URL(fileURLWithPath: root).appendingPathComponent("downloads")
-        }
-        #endif
         let port = defaults.integer(forKey: "listenPort")
         engine = Engine(stateDirectory: Self.stateDirectory, port: port > 0 ? port : 51413)
         Rules.shared.attach(engine)
@@ -204,6 +194,7 @@ final class Store {
             return a.snap.addedTime > b.snap.addedTime
         }
         if order.map(\.id) != transfers.map(\.id) { transfers = order }
+        applySharingGoal(order)
         // Only drop the selection when that transfer was removed; a just-added one may not be listed yet.
         if let sel = selection, removed.contains(sel) { selection = nil }
         if let p = pendingSelection, index[p] != nil {
@@ -433,6 +424,21 @@ final class Store {
         UserDefaults.standard.set(downloadKB, forKey: "downloadLimitKB")
         UserDefaults.standard.set(uploadKB, forKey: "uploadLimitKB")
         Rules.shared.applyLimits()
+    }
+
+    /// Pauses or removes seeding transfers that met the sharing goal, once each: a transfer the
+    /// person resumes afterwards is left alone.
+    private func applySharingGoal(_ order: [Transfer]) {
+        let goal = SharingGoal.current
+        guard goal.enabled else { return }
+        var handled = Set(UserDefaults.standard.stringArray(forKey: "goalHandled") ?? [])
+        var changed = false
+        for t in order where t.snap.state == .seeding && !t.snap.paused && !handled.contains(t.id) && goal.reached(t.snap) {
+            if goal.remove { engine.remove(t.id, deleteFiles: false) } else { engine.pause(t.id) }
+            handled.insert(t.id)
+            changed = true
+        }
+        if changed { UserDefaults.standard.set(Array(handled.suffix(5000)), forKey: "goalHandled") }
     }
 
     func shutdown() { engine.shutdown(timeout: 5) }

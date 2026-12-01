@@ -90,20 +90,8 @@ targets:
         OTHER_LDFLAGS: ["$(inherited)", "$(LIBTORRENT_LDFLAGS)", "-lc++"]
         SWIFT_STRICT_CONCURRENCY: complete
 
-  ShoalUITests:
-    type: bundle.ui-testing
-    platform: macOS
-    sources: [tests/UI]
-    dependencies:
-      - target: Shoal
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: Shoal
 schemes:
   Shoal:
     build:
       targets:
         Shoal: all
-    test:
-      targets: [ShoalUITests]

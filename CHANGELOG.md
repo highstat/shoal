@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Speed schedule: other limits for part of the day on chosen weekdays, including overnight windows.
+- Sharing goals: stop or remove finished downloads after a ratio or a number of days.
+- Removed design mockups and the UI test target from the repository.
+
 ## 0.1.0
 
 First release.

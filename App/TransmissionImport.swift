@@ -13,11 +13,6 @@ nonisolated struct TransmissionLibrary {
     let skipped: Int
 
     static var defaultLocation: URL {
-        #if DEBUG
-        if let root = ProcessInfo.processInfo.environment["SHOAL_TEST_ROOT"] {
-            return URL(fileURLWithPath: root).appendingPathComponent("Transmission")
-        }
-        #endif
         return FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Transmission", isDirectory: true)
     }

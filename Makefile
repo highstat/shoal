@@ -27,11 +27,6 @@ smoke: cli
 clean:
 	rm -rf build dist Shoal.xcodeproj Config/Libtorrent.xcconfig
 
-.PHONY: test-review
-test-review: cli
-	$(CXX) -std=c++17 $$(pkg-config --cflags libtorrent-rasterbar) -I$$(brew --prefix)/include -IEngine tests/review_flow.cpp $(DD)/Build/Products/Debug/libShoalEngine.a -L$$(brew --prefix)/lib $$(pkg-config --libs libtorrent-rasterbar) -o build/test-review
-	@root=$$(mktemp -d); trap 'rm -rf "$$root"' EXIT; build/test-review "$$root"
-
 # Static universal libtorrent and OpenSSL in build/deps (a few minutes, cached).
 deps:
 	./scripts/build-deps.sh

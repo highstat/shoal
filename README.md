@@ -1,4 +1,4 @@
-<p align="center"><img src="design/icon.png" width="128" alt="Shoal icon"></p>
+<p align="center"><img src=".github/icon.png" width="128" alt="Shoal icon"></p>
 
 <h1 align="center">Shoal</h1>
 
@@ -38,6 +38,8 @@ Privacy and laptop rules, in Settings:
 - **IP blocklist** from a P2P or eMule DAT list, by address or file, plain or gzip.
 - **Pause on battery** and **on a phone hotspot or in Low Data Mode**, and **slow down during calls** (when an app is using the microphone). A bar above the list says why downloads are held, with Resume Anyway where it makes sense.
 
+**Speed schedule** switches to other limits for part of the day on chosen weekdays (for example slower from 08:00 to 23:00, unlimited at night); windows can cross midnight. **Sharing goals** stop a finished download once its ratio reaches a target or after a number of days, by pausing it or removing it from the list while keeping the files.
+
 **Smart sorting** moves finished downloads out of the download folder: films to Movies, series to a folder per show and season (`TV Shows/Show/Season 1`), music to Music, apps to their own folder. Transfers keep sharing from the new place.
 
 **Feeds** (⇧⌘F) subscribe to RSS or Atom feeds with a word filter (`show 1080p -cam`). New matching items are added automatically and still go through the contents check; items already in a feed when you add it are skipped.
@@ -68,7 +70,7 @@ make run
 
 `make dmg` builds a release: `scripts/build-deps.sh` compiles OpenSSL and libtorrent as static universal libraries (a few minutes the first time, then cached in `build/deps`), the app is built for arm64 and x86_64 and checked to load nothing outside the system, and the result is packed into `dist/Shoal-<version>.dmg`. It needs `brew install cmake ninja boost` and [uv](https://docs.astral.sh/uv/) or pipx. Pushing a `v<version>` tag builds the same disk image on GitHub and publishes a release.
 
-`make smoke` builds `shoal-cli` and downloads 15 MB of Big Buck Bunny through the engine, then deletes it. `make test-review` uses a local seed to check file selection, priority restoration, magnet review, and repair of partially matching files.
+`make smoke` builds `shoal-cli` and downloads 15 MB of Big Buck Bunny through the engine, then deletes it.
 
 ## How it's put together
 
@@ -76,8 +78,8 @@ make run
 Engine/    C++ wrapper over libtorrent with a small C API (shoal_core.h)
 Shared/    Engine.swift: owns the session on one serial queue, publishes Sendable snapshots
 App/       SwiftUI app: Store (main actor), main window, inspector, menu bar, settings
-CLI/       shoal-cli, the same engine without UI, for tests
-design/    product notes, the design direction and the HTML mockup
+CLI/       shoal-cli, the same engine without UI
+scripts/   dependency builds, the disk image and its background
 ```
 
 All libtorrent calls happen on one queue. About once a second the engine asks libtorrent for status updates and hands immutable snapshots to the main actor. Each transfer is its own `@Observable` object, so an update only redraws that row. Resume data lives in `~/Library/Application Support/Shoal/`.
@@ -93,7 +95,7 @@ Not done yet:
 
 ## Credits
 
-Shoal is built on [libtorrent](https://www.libtorrent.org) by Arvid Norberg (BSD license). The player uses [VLCKit](https://code.videolan.org/videolan/VLCKit) by VideoLAN, linked dynamically and shipped unmodified under the LGPL 2.1 (see `Licenses/`); `scripts/fetch-vlckit.sh` downloads the exact binary release. The mockup in `design/` uses frames from Big Buck Bunny and Sintel by the Blender Foundation (CC BY 3.0).
+Shoal is built on [libtorrent](https://www.libtorrent.org) by Arvid Norberg (BSD license). The player uses [VLCKit](https://code.videolan.org/videolan/VLCKit) by VideoLAN, linked dynamically and shipped unmodified under the LGPL 2.1 (see `Licenses/`); `scripts/fetch-vlckit.sh` downloads the exact binary release.
 
 ## License
 

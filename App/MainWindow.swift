@@ -199,10 +199,13 @@ private struct RuleBanner: View {
                 }
             } else if rules.throttled {
                 bar(symbol: "phone", text: String(localized: "Slowed down while the microphone is in use.")) { EmptyView() }
+            } else if rules.scheduled, let end = rules.scheduleEnds {
+                bar(symbol: "clock", text: String(localized: "Scheduled speed limits until \(Format.clock(end)).")) { EmptyView() }
             }
         }
         .animation(reduceMotion ? nil : ShoalMotion.panel, value: rules.active)
         .animation(reduceMotion ? nil : ShoalMotion.panel, value: rules.throttled)
+        .animation(reduceMotion ? nil : ShoalMotion.panel, value: rules.scheduled)
     }
 
     private func bar<Actions: View>(symbol: String, text: String, @ViewBuilder actions: () -> Actions) -> some View {

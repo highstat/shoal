@@ -19,9 +19,6 @@ final class DownloadNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     func prepare() {
         guard enabled, !prepared else { return }
-        #if DEBUG
-        if ProcessInfo.processInfo.environment["SHOAL_TEST_ROOT"] != nil { return }
-        #endif
         prepared = true
         permission = Task {
             do {
@@ -47,9 +44,6 @@ final class DownloadNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     func finished(_ transfer: TransferSnapshot) {
         guard enabled else { return }
-        #if DEBUG
-        if ProcessInfo.processInfo.environment["SHOAL_TEST_ROOT"] != nil { return }
-        #endif
         prepare()
         Task {
             await permission?.value

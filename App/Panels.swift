@@ -211,6 +211,26 @@ private struct RulesSettings: View {
     @AppStorage("pauseOnBattery") private var pauseOnBattery = false
     @AppStorage("pauseOnExpensive") private var pauseOnExpensive = false
     @AppStorage("slowDuringCalls") private var slowDuringCalls = false
+    @AppStorage("scheduleEnabled") private var scheduleEnabled = false
+    @AppStorage("scheduleFrom") private var scheduleFrom = 8 * 60
+    @AppStorage("scheduleTo") private var scheduleTo = 23 * 60
+    @AppStorage("scheduleDays") private var scheduleDays = 0b1111111
+    @AppStorage("scheduleDownKB") private var scheduleDownKB = 1024
+    @AppStorage("scheduleUpKB") private var scheduleUpKB = 128
+    @AppStorage("goalEnabled") private var goalEnabled = false
+    @AppStorage("goalRatio") private var goalRatio = 1.0
+    @AppStorage("goalDays") private var goalDays = 0
+    @AppStorage("goalAction") private var goalAction = "pause"
+
+    /// Minutes after midnight as a time of day for DatePicker.
+    private func minutes(_ value: Binding<Int>) -> Binding<Date> {
+        Binding(get: {
+            Calendar.current.date(byAdding: .minute, value: value.wrappedValue, to: Calendar.current.startOfDay(for: Date())) ?? Date()
+        }, set: { date in
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+            value.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        })
+    }
 
     var body: some View {
         let rules = Rules.shared
@@ -223,6 +243,43 @@ private struct RulesSettings: View {
             } footer: {
                 Text("A call is detected when an app is using the microphone. Downloads drop to 2 MB/s and sharing to 64 KB/s until it ends.")
             }
+            Section {
+                Toggle("Use different limits on a schedule", isOn: $scheduleEnabled)
+                if scheduleEnabled {
+                    HStack {
+                        DatePicker("From", selection: minutes($scheduleFrom), displayedComponents: .hourAndMinute)
+                        DatePicker("to", selection: minutes($scheduleTo), displayedComponents: .hourAndMinute)
+                    }
+                    LabeledContent("Days") { WeekdayPicker(mask: $scheduleDays) }
+                    TextField("Download limit, KB/s (0 = none)", value: $scheduleDownKB, format: .number)
+                    TextField("Upload limit, KB/s (0 = none)", value: $scheduleUpKB, format: .number)
+                }
+            } header: {
+                Text("Speed schedule")
+            } footer: {
+                Text("Outside these hours the limits from General apply. A window like 23:00 to 07:00 runs overnight.")
+            }
+            Section {
+                Toggle("Stop sharing finished downloads", isOn: $goalEnabled)
+                if goalEnabled {
+                    Picker("When the ratio reaches", selection: $goalRatio) {
+                        Text("No ratio goal").tag(0.0)
+                        ForEach([0.5, 1.0, 1.5, 2.0, 3.0], id: \.self) { Text($0.formatted(.number.precision(.fractionLength(1)))).tag($0) }
+                    }
+                    Picker("Or after", selection: $goalDays) {
+                        Text("No time goal").tag(0)
+                        ForEach([1, 3, 7, 14, 30], id: \.self) { Text("\($0) days").tag($0) }
+                    }
+                    Picker("Then", selection: $goalAction) {
+                        Text("Pause it").tag("pause")
+                        Text("Remove it from the list (keep files)").tag("remove")
+                    }
+                }
+            } header: {
+                Text("Sharing goals")
+            } footer: {
+                Text("Ratio is what you gave back divided by the download's size. A transfer you resume after it stops keeps sharing.")
+            }
             Section("Right now") {
                 LabeledContent("Power", value: conditions.onBattery ? String(localized: "Battery") : String(localized: "Power adapter"))
                 LabeledContent("Network", value: conditions.expensiveNetwork ? String(localized: "Metered") : String(localized: "Regular"))
@@ -232,8 +289,37 @@ private struct RulesSettings: View {
         .onChange(of: pauseOnBattery) { rules.evaluate() }
         .onChange(of: pauseOnExpensive) { rules.evaluate() }
         .onChange(of: slowDuringCalls) { rules.evaluate() }
+        .onChange(of: scheduleEnabled) { rules.evaluate() }
+        .onChange(of: scheduleFrom) { rules.evaluate() }
+        .onChange(of: scheduleTo) { rules.evaluate() }
+        .onChange(of: scheduleDays) { rules.evaluate() }
+        .onChange(of: scheduleDownKB) { rules.evaluate() }
+        .onChange(of: scheduleUpKB) { rules.evaluate() }
         .formStyle(.grouped)
         .padding(.vertical, 8)
+    }
+}
+
+/// Seven toggles in the locale's week order.
+private struct WeekdayPicker: View {
+    @Binding var mask: Int
+    var body: some View {
+        let calendar = Calendar.current
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let names = calendar.standaloneWeekdaySymbols
+        let order = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 }
+        HStack(spacing: 4) {
+            ForEach(order, id: \.self) { day in
+                let on = mask & (1 << day) != 0
+                Button { mask ^= 1 << day } label: {
+                    Text(symbols[day]).font(.callout.weight(.medium)).frame(width: 26, height: 24)
+                }
+                .buttonStyle(ShoalButtonStyle(prominent: on))
+                .controlSize(.small)
+                .accessibilityLabel(Text(names[day]))
+                .accessibilityAddTraits(on ? [.isSelected] : [])
+            }
+        }
     }
 }
 

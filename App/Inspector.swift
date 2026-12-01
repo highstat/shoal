@@ -149,7 +149,8 @@ private struct TransferDetail: View {
                 Divider()
                 HStack {
                     Group {
-                        if s.state == .seeding { Text("Keeps sharing until you remove it") }
+                        if s.isDone, SharingGoal.current.enabled { Text(goalText(s)) }
+                        else if s.state == .seeding { Text("Keeps sharing until you remove it") }
                         else { Text("Added \(s.addedTime.formatted(date: .abbreviated, time: .shortened))") }
                     }
                     .font(.callout).foregroundStyle(.secondary)
@@ -196,6 +197,17 @@ private struct TransferDetail: View {
         } message: {
             Text("Shoal found something that often means malware. Only continue if you trust where this torrent came from.")
         }
+    }
+
+    private func goalText(_ s: TransferSnapshot) -> String {
+        let goal = SharingGoal.current
+        let ratio = SharingGoal.ratio(s).formatted(.number.precision(.fractionLength(2)))
+        if goal.reached(s) { return String(localized: "Sharing goal reached · ratio \(ratio)") }
+        if goal.ratio > 0 {
+            let target = goal.ratio.formatted(.number.precision(.fractionLength(1)))
+            return String(localized: "Shares until ratio \(target) · now \(ratio)")
+        }
+        return String(localized: "Shares for \(goal.days) days · ratio \(ratio)")
     }
 
     @ViewBuilder

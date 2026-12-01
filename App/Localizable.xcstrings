@@ -51,6 +51,16 @@
         }
       }
     },
+    "%lld days": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld дн."
+          }
+        }
+      }
+    },
     "%lld files · %@": {
       "localizations": {
         "ru": {
@@ -729,6 +739,16 @@
         }
       }
     },
+    "Days": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дни"
+          }
+        }
+      }
+    },
     "Default app": {
       "localizations": {
         "ru": {
@@ -1135,6 +1155,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вперёд на 10 секунд"
+          }
+        }
+      }
+    },
+    "From": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "С"
           }
         }
       }
@@ -1589,6 +1619,26 @@
         }
       }
     },
+    "No ratio goal": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без цели по соотношению"
+          }
+        }
+      }
+    },
+    "No time goal": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без цели по времени"
+          }
+        }
+      }
+    },
     "No transfers yet": {
       "localizations": {
         "ru": {
@@ -1749,12 +1799,32 @@
         }
       }
     },
+    "Or after": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Или через"
+          }
+        }
+      }
+    },
     "Other": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Другое"
+          }
+        }
+      }
+    },
+    "Outside these hours the limits from General apply. A window like 23:00 to 07:00 runs overnight.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В остальное время действуют ограничения из «Основных». Окно вроде 23:00–07:00 работает через полночь."
           }
         }
       }
@@ -1805,6 +1875,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Приостановить все загрузки"
+          }
+        }
+      }
+    },
+    "Pause it": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поставить на паузу"
           }
         }
       }
@@ -2039,6 +2119,16 @@
         }
       }
     },
+    "Ratio is what you gave back divided by the download's size. A transfer you resume after it stops keeps sharing.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соотношение — сколько вы раздали, делённое на размер загрузки. Если после остановки снова запустить раздачу, она продолжится."
+          }
+        }
+      }
+    },
     "Ready": {
       "localizations": {
         "ru": {
@@ -2125,6 +2215,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Убрать из списка"
+          }
+        }
+      }
+    },
+    "Remove it from the list (keep files)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать из списка (файлы остаются)"
           }
         }
       }
@@ -2289,6 +2389,16 @@
         }
       }
     },
+    "Scheduled speed limits until %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ограничения по расписанию до %@."
+          }
+        }
+      }
+    },
     "Search transfers": {
       "localizations": {
         "ru": {
@@ -2359,12 +2469,52 @@
         }
       }
     },
+    "Shares for %lld days · ratio %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Раздаётся %1$lld дн. · соотношение %2$@"
+          }
+        }
+      }
+    },
+    "Shares until ratio %@ · now %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Раздаётся до соотношения %1$@ · сейчас %2$@"
+          }
+        }
+      }
+    },
     "Sharing": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Раздаются"
+          }
+        }
+      }
+    },
+    "Sharing goal reached · ratio %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цель раздачи достигнута · соотношение %@"
+          }
+        }
+      }
+    },
+    "Sharing goals": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цели раздачи"
           }
         }
       }
@@ -2525,6 +2675,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скорость"
+          }
+        }
+      }
+    },
+    "Speed schedule": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расписание скорости"
+          }
+        }
+      }
+    },
+    "Stop sharing finished downloads": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Останавливать раздачу готовых загрузок"
           }
         }
       }
@@ -2729,6 +2899,16 @@
         }
       }
     },
+    "Then": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Затем"
+          }
+        }
+      }
+    },
     "This address isn't an RSS or Atom feed.": {
       "localizations": {
         "ru": {
@@ -2839,6 +3019,16 @@
         }
       }
     },
+    "Use different limits on a schedule": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие ограничения по расписанию"
+          }
+        }
+      }
+    },
     "VPN": {
       "localizations": {
         "ru": {
@@ -2919,6 +3109,16 @@
         }
       }
     },
+    "When the ratio reaches": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда соотношение достигнет"
+          }
+        }
+      }
+    },
     "checked %@": {
       "localizations": {
         "ru": {
@@ -2985,6 +3185,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "почему"
+          }
+        }
+      }
+    },
+    "to": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "до"
           }
         }
       }

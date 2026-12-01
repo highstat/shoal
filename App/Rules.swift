@@ -19,6 +19,9 @@ final class Rules {
     private(set) var active: Hold?
     /// Download and upload are capped because the microphone is in use.
     private(set) var throttled = false
+    /// The speed schedule's limits apply right now; `scheduleEnds` says until when.
+    private(set) var scheduled = false
+    private(set) var scheduleEnds: Date?
     private(set) var boundInterface: String?
     private(set) var blocklistRanges: Int?
     private(set) var blocklistStatus: String?
@@ -29,6 +32,7 @@ final class Rules {
     @ObservationIgnored private var engine: Engine?
     @ObservationIgnored private var sessionPaused = false
     @ObservationIgnored private var appliedLimits: (down: Int, up: Int)?
+    @ObservationIgnored private var clock: Timer?
 
     /// Caps while a call is on: enough to keep downloading, little enough not to break the call.
     static let callDownload = 2 * 1024 * 1024
@@ -54,6 +58,10 @@ final class Rules {
         }
         Conditions.shared.onChange = { Rules.shared.evaluate() }
         Conditions.shared.start()
+        // The schedule changes with the clock, not with any system event.
+        clock = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { _ in
+            MainActor.assumeIsolated { Rules.shared.evaluate() }
+        }
         evaluate()
         Task { await loadSavedBlocklist() }
     }
@@ -85,6 +93,9 @@ final class Rules {
 
         let calls = defaults.bool(forKey: "slowDuringCalls") && conditions.microphoneInUse
         if calls != throttled { throttled = calls }
+        let window = Schedule.current.window(containing: Date())
+        if (window != nil) != scheduled { scheduled = window != nil }
+        if window?.end != scheduleEnds { scheduleEnds = window?.end }
         applyLimits()
     }
 
@@ -101,8 +112,9 @@ final class Rules {
 
     /// Applies the person's limits, lowered while a call is on.
     func applyLimits() {
-        let userDown = defaults.integer(forKey: "downloadLimitKB") * 1024
-        let userUp = defaults.integer(forKey: "uploadLimitKB") * 1024
+        let schedule = Schedule.current
+        let userDown = (scheduled ? schedule.downloadKB : defaults.integer(forKey: "downloadLimitKB")) * 1024
+        let userUp = (scheduled ? schedule.uploadKB : defaults.integer(forKey: "uploadLimitKB")) * 1024
         func cap(_ user: Int, _ limit: Int) -> Int { user == 0 ? limit : min(user, limit) }
         let limits = throttled ? (down: cap(userDown, Self.callDownload), up: cap(userUp, Self.callUpload))
                                : (down: userDown, up: userUp)
@@ -180,5 +192,68 @@ final class Rules {
             guard process.terminationStatus == 0 else { throw EngineError(message: String(localized: "The list couldn't be unpacked.")) }
             return output
         }.value
+    }
+}
+
+/// Alternative speed limits for part of the day, on chosen weekdays. The window may cross midnight.
+struct Schedule {
+    var enabled: Bool
+    var from: Int          // minutes after midnight
+    var to: Int
+    var days: Int          // bit 0 = Sunday ... bit 6 = Saturday
+    var downloadKB: Int    // 0 = unlimited
+    var uploadKB: Int
+
+    static var current: Schedule {
+        let d = UserDefaults.standard
+        return Schedule(enabled: d.bool(forKey: "scheduleEnabled"),
+                        from: d.object(forKey: "scheduleFrom") as? Int ?? 8 * 60,
+                        to: d.object(forKey: "scheduleTo") as? Int ?? 23 * 60,
+                        days: d.object(forKey: "scheduleDays") as? Int ?? 0b1111111,
+                        downloadKB: d.object(forKey: "scheduleDownKB") as? Int ?? 1024,
+                        uploadKB: d.object(forKey: "scheduleUpKB") as? Int ?? 128)
+    }
+
+    /// The active window around `date`, with its end, or nil when the normal limits apply.
+    func window(containing date: Date, calendar: Calendar = .current) -> (start: Date, end: Date)? {
+        guard enabled, from != to, days & 0b1111111 != 0 else { return nil }
+        let midnight = calendar.startOfDay(for: date)
+        // A window that crosses midnight belongs to the day it started, so look at yesterday too.
+        for dayOffset in [0, -1] {
+            guard let day = calendar.date(byAdding: .day, value: dayOffset, to: midnight) else { continue }
+            let weekday = calendar.component(.weekday, from: day) - 1
+            guard days & (1 << weekday) != 0,
+                  let start = calendar.date(byAdding: .minute, value: from, to: day),
+                  let end = calendar.date(byAdding: .minute, value: to > from ? to : to + 24 * 60, to: day) else { continue }
+            if date >= start && date < end { return (start, end) }
+        }
+        return nil
+    }
+}
+
+/// Stop sharing once a finished transfer has given back enough or shared long enough.
+struct SharingGoal {
+    var enabled: Bool
+    var ratio: Double      // 0 = no ratio goal
+    var days: Int          // 0 = no time goal
+    var remove: Bool       // remove from the list (files stay) instead of pausing
+
+    static var current: SharingGoal {
+        let d = UserDefaults.standard
+        return SharingGoal(enabled: d.bool(forKey: "goalEnabled"),
+                           ratio: d.object(forKey: "goalRatio") as? Double ?? 1.0,
+                           days: d.object(forKey: "goalDays") as? Int ?? 0,
+                           remove: d.string(forKey: "goalAction") == "remove")
+    }
+
+    static func ratio(_ s: TransferSnapshot) -> Double {
+        Double(s.allTimeUpload) / Double(max(1, s.totalWanted))
+    }
+
+    func reached(_ s: TransferSnapshot, now: Date = Date()) -> Bool {
+        guard enabled, s.isDone else { return false }
+        if ratio > 0 && Self.ratio(s) >= ratio { return true }
+        if days > 0, let done = s.completedTime, now.timeIntervalSince(done) >= Double(days) * 86400 { return true }
+        return false
     }
 }
