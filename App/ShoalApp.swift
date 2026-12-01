@@ -31,6 +31,16 @@ struct ShoalApp: App {
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Feeds…") { Feeds.shared.showWindow = true }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
+                Button("Check a File with VirusTotal…") {
+                    let panel = NSOpenPanel()
+                    panel.canChooseDirectories = false
+                    panel.treatsFilePackagesAsDirectories = false
+                    if panel.runModal() == .OK, let url = panel.url {
+                        // For an app, check its main executable.
+                        store.virusTotalFile = Bundle(url: url)?.executableURL ?? url
+                    }
+                }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
             }
             CommandMenu("Transfers") {
                 Button("Details") { store.showDetails.toggle() }

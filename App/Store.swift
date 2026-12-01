@@ -131,6 +131,8 @@ final class Store {
     var search = ""
     var showAdd = false
     var showTransmissionImport = false
+    /// A file picked from the File menu for a VirusTotal check.
+    var virusTotalFile: URL?
     var drafts: [ReviewSource] = []
     var showDetails = false
     var diagnosticsFor: String?
@@ -234,6 +236,11 @@ final class Store {
         guard index[t.id] === t else { return }
         if t.files != files { t.files = files }
         if t.kind == nil && !files.isEmpty { t.kind = Kind.classify(name: t.snap.name, files: files) }
+        if VirusTotal.shared.autoCheck, !t.snap.gated, t.snap.trust != .blocked, t.snap.state != .checking {
+            for f in files where f.wanted && f.size > 0 && f.done == f.size && VirusTotal.isProgram(f.path) {
+                if let url = fileURL(f, in: t) { VirusTotal.shared.checkIfNew(url) }
+            }
+        }
         guard let video = t.video, video.size > 0, !t.snap.gated, t.snap.trust != .blocked,
               t.snap.state != .checking, let url = fileURL(video, in: t) else { t.playable = nil; return }
         if video.done == video.size { t.playable = video.id; return }
@@ -333,7 +340,7 @@ final class Store {
         else { NSWorkspace.shared.open(URL(fileURLWithPath: t.snap.savePath)) }
     }
 
-    private func fileURL(_ f: FileSnapshot, in t: Transfer) -> URL? {
+    func fileURL(_ f: FileSnapshot, in t: Transfer) -> URL? {
         let root = URL(fileURLWithPath: t.snap.savePath).standardizedFileURL.resolvingSymlinksInPath()
         let url = root.appendingPathComponent(f.path).standardizedFileURL.resolvingSymlinksInPath()
         guard url.path.hasPrefix(root.path == "/" ? "/" : root.path + "/"), FileManager.default.isReadableFile(atPath: url.path) else { return nil }

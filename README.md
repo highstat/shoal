@@ -38,6 +38,8 @@ Privacy and laptop rules, in Settings:
 - **IP blocklist** from a P2P or eMule DAT list, by address or file, plain or gzip.
 - **Pause on battery** and **on a phone hotspot or in Low Data Mode**, and **slow down during calls** (when an app is using the microphone). A bar above the list says why downloads are held, with Resume Anyway where it makes sense.
 
+**VirusTotal** checks programs, installers and archives with your own free API key (kept in the Keychain). Each file is looked up by its SHA-256 as soon as that file finishes, without waiting for the rest of the torrent; a torrent only carries piece hashes, so there is nothing to look up before the files arrive. Only the fingerprint leaves your Mac; uploading a file VirusTotal hasn't seen is a separate, confirmed step. Three or more detections mark the transfer red. Any file on disk can be checked from File › Check a File with VirusTotal (⇧⌘K).
+
 **Speed schedule** switches to other limits for part of the day on chosen weekdays (for example slower from 08:00 to 23:00, unlimited at night); windows can cross midnight. **Sharing goals** stop a finished download once its ratio reaches a target or after a number of days, by pausing it or removing it from the list while keeping the files.
 
 **Smart sorting** moves finished downloads out of the download folder: films to Movies, series to a folder per show and season (`TV Shows/Show/Season 1`), music to Music, apps to their own folder. Transfers keep sharing from the new place.

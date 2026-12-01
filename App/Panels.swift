@@ -201,9 +201,43 @@ private struct PrivacySettings: View {
             } footer: {
                 Text("Peers from listed address ranges are never connected.")
             }
+            VirusTotalSettings()
         }
         .formStyle(.grouped)
         .padding(.vertical, 8)
+    }
+}
+
+private struct VirusTotalSettings: View {
+    @AppStorage("virusTotalAuto") private var auto = true
+    @State private var key = ""
+    @State private var editing = false
+
+    var body: some View {
+        let vt = VirusTotal.shared
+        Section {
+            if vt.hasKey && !editing {
+                LabeledContent("API key") {
+                    HStack {
+                        Text("Saved in your keychain").foregroundStyle(.secondary)
+                        Button("Change") { editing = true }
+                        Button("Remove", role: .destructive) { vt.setKey(nil) }
+                    }
+                }
+            } else {
+                HStack {
+                    SecureField("VirusTotal API key", text: $key)
+                    Button("Save") { vt.setKey(key); key = ""; editing = false }
+                        .disabled(key.trimmingCharacters(in: .whitespaces).count < 32)
+                }
+                Link("Get a free key at virustotal.com", destination: URL(string: "https://www.virustotal.com/gui/my-apikey")!)
+            }
+            Toggle("Check programs and archives when they finish", isOn: $auto).disabled(!vt.hasKey)
+        } header: {
+            Text("VirusTotal")
+        } footer: {
+            Text("Shoal sends only each file's SHA-256 fingerprint. A file is uploaded only when you choose to, because VirusTotal shares uploads with security companies. The free key allows 4 lookups a minute.")
+        }
     }
 }
 

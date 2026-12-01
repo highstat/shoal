@@ -91,6 +91,11 @@ private struct TransferDetail: View {
 
                 section("Route") { StationList(snapshot: s, route: route) }
 
+                let programs = transfer.files.filter { $0.wanted && VirusTotal.isProgram($0.path) }
+                if !programs.isEmpty && s.trust != .blocked {
+                    section("VirusTotal") { VirusTotalSection(transfer: transfer, programs: programs) }
+                }
+
                 if !transfer.files.isEmpty {
                     section("Files · \(transfer.files.filter(\.wanted).count) of \(transfer.files.count)") {
                         ForEach(transfer.files) { f in
@@ -110,6 +115,12 @@ private struct TransferDetail: View {
                             }
                             .toggleStyle(.checkbox)
                             .disabled(s.trust == .blocked)
+                            .contextMenu {
+                                if f.done == f.size, let url = store.fileURL(f, in: transfer) {
+                                    Button("Check with VirusTotal") { VirusTotal.shared.check(url, force: true) }
+                                        .disabled(!VirusTotal.shared.hasKey)
+                                }
+                            }
                             if f.wanted && f.done < f.size && s.trust != .blocked {
                                 if s.nextFile == f.id {
                                     HStack {
@@ -295,4 +306,41 @@ private struct StationList: View {
 
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+/// Programs, installers and archives in a transfer with their VirusTotal status.
+private struct VirusTotalSection: View {
+    @Environment(Store.self) private var store
+    @Environment(\.openSettings) private var openSettings
+    let transfer: Transfer
+    let programs: [FileSnapshot]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !VirusTotal.shared.hasKey {
+                HStack {
+                    Text("Add your free VirusTotal API key to check the programs in this download.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Button("Settings…") { openSettings() }.buttonStyle(ShoalButtonStyle()).controlSize(.small)
+                }
+            }
+            ForEach(programs.prefix(8)) { f in
+                if f.done == f.size, let url = store.fileURL(f, in: transfer) {
+                    VTFileRow(file: url)
+                } else {
+                    HStack(spacing: 8) {
+                        Image(systemName: "shield").foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text((f.path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
+                            Text("Checked once it finishes downloading").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            if programs.count > 8 {
+                Text("\(programs.count - 8) more: use Check with VirusTotal on a file below.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
 }

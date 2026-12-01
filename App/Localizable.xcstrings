@@ -81,6 +81,16 @@
         }
       }
     },
+    "%lld more: use Check with VirusTotal on a file below.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё %lld: используйте «Проверить в VirusTotal» на файле ниже."
+          }
+        }
+      }
+    },
     "%lld on the move": {
       "localizations": {
         "ru": {
@@ -229,6 +239,16 @@
         }
       }
     },
+    "API key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ API"
+          }
+        }
+      }
+    },
     "Add": {
       "localizations": {
         "ru": {
@@ -289,6 +309,16 @@
         }
       }
     },
+    "Add a VirusTotal API key in Settings › Privacy.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавьте ключ API VirusTotal в Настройках › Приватность."
+          }
+        }
+      }
+    },
     "Add a magnet link or a .torrent file (⌘O)": {
       "localizations": {
         "ru": {
@@ -315,6 +345,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Способ добавления"
+          }
+        }
+      }
+    },
+    "Add your free VirusTotal API key to check the programs in this download.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавьте бесплатный ключ API VirusTotal, чтобы проверять программы в этой загрузке."
           }
         }
       }
@@ -409,6 +449,16 @@
         }
       }
     },
+    "Asking VirusTotal…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спрашиваю VirusTotal…"
+          }
+        }
+      }
+    },
     "Audio track": {
       "localizations": {
         "ru": {
@@ -469,6 +519,16 @@
         }
       }
     },
+    "Calculating the file's fingerprint…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Считаю отпечаток файла…"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "ru": {
@@ -499,6 +559,16 @@
         }
       }
     },
+    "Change": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить"
+          }
+        }
+      }
+    },
     "Change…": {
       "localizations": {
         "ru": {
@@ -509,12 +579,42 @@
         }
       }
     },
+    "Check": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить"
+          }
+        }
+      }
+    },
     "Check Now": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Проверить"
+          }
+        }
+      }
+    },
+    "Check a File with VirusTotal…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить файл в VirusTotal…"
+          }
+        }
+      }
+    },
+    "Check programs and archives when they finish": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверять программы и архивы, когда они докачаются"
           }
         }
       }
@@ -535,6 +635,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Проверьте ленту, чтобы увидеть её записи."
+          }
+        }
+      }
+    },
+    "Check with VirusTotal": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить в VirusTotal"
+          }
+        }
+      }
+    },
+    "Checked once it finishes downloading": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверится, когда докачается"
           }
         }
       }
@@ -655,6 +775,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выберите папку с этой загрузкой. Shoal проверит хеши и докачает в неё недостающие или повреждённые части."
+          }
+        }
+      }
+    },
+    "Clean: no detections by %lld antivirus engines": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чисто: %lld антивирусов ничего не нашли"
           }
         }
       }
@@ -1139,6 +1269,16 @@
         }
       }
     },
+    "Flagged by %lld of %lld antivirus engines": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Опасен по мнению %1$lld из %2$lld антивирусов"
+          }
+        }
+      }
+    },
     "Folders": {
       "localizations": {
         "ru": {
@@ -1185,6 +1325,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Основные"
+          }
+        }
+      }
+    },
+    "Get a free key at virustotal.com": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Получить бесплатный ключ на virustotal.com"
           }
         }
       }
@@ -1649,6 +1799,16 @@
         }
       }
     },
+    "Not checked": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не проверен"
+          }
+        }
+      }
+    },
     "Not connected": {
       "localizations": {
         "ru": {
@@ -1785,6 +1945,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Настройки скорости"
+          }
+        }
+      }
+    },
+    "Open VirusTotal report for %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть отчёт VirusTotal для %@"
           }
         }
       }
@@ -2259,6 +2429,16 @@
         }
       }
     },
+    "Report": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отчёт"
+          }
+        }
+      }
+    },
     "Require encrypted connections": {
       "localizations": {
         "ru": {
@@ -2389,6 +2569,16 @@
         }
       }
     },
+    "Saved in your keychain": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранён в Связке ключей"
+          }
+        }
+      }
+    },
     "Scheduled speed limits until %@.": {
       "localizations": {
         "ru": {
@@ -2465,6 +2655,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сериалы"
+          }
+        }
+      }
+    },
+    "Settings…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки…"
           }
         }
       }
@@ -2565,6 +2765,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Весь трафик идёт через VPN, а при его отключении загрузки сразу встают на паузу, так что ваш адрес не светится. Проброс портов на роутере и поиск пиров в локальной сети в этом режиме выключены."
+          }
+        }
+      }
+    },
+    "Shoal sends only each file's SHA-256 fingerprint. A file is uploaded only when you choose to, because VirusTotal shares uploads with security companies. The free key allows 4 lookups a minute.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shoal отправляет только отпечаток SHA-256 каждого файла. Сам файл загружается, только если вы так решите: VirusTotal передаёт загрузки компаниям по безопасности. Бесплатный ключ позволяет 4 проверки в минуту."
           }
         }
       }
@@ -2745,6 +2955,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вступит в силу при следующем запуске Shoal."
+          }
+        }
+      }
+    },
+    "The analysis is taking long. Check again later.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Анализ идёт долго. Проверьте позже."
           }
         }
       }
@@ -2979,12 +3199,52 @@
         }
       }
     },
+    "Upload": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузить"
+          }
+        }
+      }
+    },
     "Upload limit, KB/s (0 = none)": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Ограничение отдачи, КБ/с (0 — без ограничения)"
+          }
+        }
+      }
+    },
+    "Upload “%@” to VirusTotal?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузить «%@» в VirusTotal?"
+          }
+        }
+      }
+    },
+    "Uploading to VirusTotal…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загружаю в VirusTotal…"
+          }
+        }
+      }
+    },
+    "Upload…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузить…"
           }
         }
       }
@@ -3065,6 +3325,126 @@
           "stringUnit": {
             "state": "translated",
             "value": "Видеоплеер"
+          }
+        }
+      }
+    },
+    "VirusTotal": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal"
+          }
+        }
+      }
+    },
+    "VirusTotal API key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ API VirusTotal"
+          }
+        }
+      }
+    },
+    "VirusTotal accepts files up to 650 MB.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal принимает файлы до 650 МБ."
+          }
+        }
+      }
+    },
+    "VirusTotal answered %lld.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal ответил кодом %lld."
+          }
+        }
+      }
+    },
+    "VirusTotal didn't provide an upload address.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal не дал адрес для загрузки."
+          }
+        }
+      }
+    },
+    "VirusTotal hasn't seen this file yet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal ещё не видел этот файл."
+          }
+        }
+      }
+    },
+    "VirusTotal is analyzing the file…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal анализирует файл…"
+          }
+        }
+      }
+    },
+    "VirusTotal rejected the API key.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal отклонил ключ API."
+          }
+        }
+      }
+    },
+    "VirusTotal sent an unexpected answer.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal прислал неожиданный ответ."
+          }
+        }
+      }
+    },
+    "VirusTotal shares uploaded files with security companies. Don't upload anything private.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal передаёт загруженные файлы компаниям по безопасности. Не загружайте ничего личного."
+          }
+        }
+      }
+    },
+    "VirusTotal's request limit was reached. Try again in a minute.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Достигнут лимит запросов VirusTotal. Попробуйте через минуту."
+          }
+        }
+      }
+    },
+    "VirusTotal: %lld antivirus engines flag “%@”": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VirusTotal: %1$lld антивирусов считают опасным «%2$@»"
           }
         }
       }

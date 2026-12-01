@@ -88,6 +88,9 @@ struct ContentView: View {
             .shoalAnimation(ShoalMotion.panel, value: store.drafts.first?.id)
         }
         .sheet(isPresented: $store.showTransmissionImport) { TransmissionImportSheet() }
+        .sheet(item: Binding(get: { store.virusTotalFile.map(IdentifiedURL.init) }, set: { store.virusTotalFile = $0?.url })) {
+            VTCheckSheet(file: $0.url)
+        }
         .sheet(isPresented: Binding(get: { Feeds.shared.showWindow }, set: { Feeds.shared.showWindow = $0 })) { FeedsView() }
         .alert("Shoal", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
             Button("OK", role: .cancel) {}
@@ -524,7 +527,13 @@ struct TransferRow: View {
         }
     }
 
-    private var attention: Bool { transfer.snap.trust == .blocked || !transfer.snap.error.isEmpty }
+    private var attention: Bool { transfer.snap.trust == .blocked || !transfer.snap.error.isEmpty || virusWarning != nil }
+    /// A file in this transfer that several antivirus engines flag.
+    private var virusWarning: (file: String, verdict: VTVerdict)? {
+        let root = URL(fileURLWithPath: transfer.snap.savePath).appendingPathComponent(transfer.snap.name)
+        guard let worst = VirusTotal.shared.worst(under: root), worst.verdict.level == .danger else { return nil }
+        return worst
+    }
     private var stalled: Bool {
         let s = transfer.snap
         return s.hasMetadata && s.state == .downloading && !s.paused && s.downloadRate == 0
@@ -549,7 +558,7 @@ struct TransferRow: View {
         }
     }
     private var action: Action {
-        if transfer.snap.trust == .blocked { return .review }
+        if transfer.snap.trust == .blocked || virusWarning != nil { return .review }
         if transfer.snap.storageMissing { return transfer.files.isEmpty ? .retry : .locate }
         if !transfer.snap.error.isEmpty { return .retry }
         if transfer.canWatch { return .watch }
@@ -586,6 +595,9 @@ struct TransferRow: View {
     private var summary: String {
         let s = transfer.snap
         if s.trust == .blocked { return Trust.sentence(s) }
+        if let warning = virusWarning {
+            return String(localized: "VirusTotal: \(warning.verdict.malicious) antivirus engines flag “\(warning.file)”")
+        }
         if let reason = transfer.stallReason { return reason }
         if let eta = transfer.playbackETA { return String(localized: "Estimated playback buffer: \(Format.duration(eta))") }
         if s.isDone {
@@ -614,4 +626,9 @@ enum Trust {
         case .none: return ""
         }
     }
+}
+
+struct IdentifiedURL: Identifiable {
+    let url: URL
+    var id: String { url.path }
 }
