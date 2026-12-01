@@ -85,27 +85,39 @@ extension Store {
         return folder
     }
 
-    func sortFinished(_ snap: TransferSnapshot) {
-        guard Self.sortingEnabled, snap.trust != .blocked else { return }
+    /// Moves a finished download into its sorted folder when sorting applies, waits until the files
+    /// are there, and returns the folder the download is in afterwards.
+    func sortFinished(_ snap: TransferSnapshot) async -> URL {
+        let original = URL(fileURLWithPath: snap.savePath, isDirectory: true)
+        guard Self.sortingEnabled, snap.trust != .blocked else { return original }
         // Only downloads that landed in the default folder; a folder picked by hand stays put.
-        let saved = URL(fileURLWithPath: snap.savePath).standardizedFileURL.resolvingSymlinksInPath().path
+        let saved = original.standardizedFileURL.resolvingSymlinksInPath().path
         let inbox = downloadFolder.standardizedFileURL.resolvingSymlinksInPath().path
-        guard saved == inbox else { return }
+        guard saved == inbox else { return original }
         var sorted = Set(UserDefaults.standard.stringArray(forKey: "sortedTransfers") ?? [])
-        guard !sorted.contains(snap.id) else { return }
-        Task {
-            let kind: Kind
-            if let known = transfer(snap.id)?.kind { kind = known }
-            else { kind = Kind.classify(name: snap.name, files: await engine.files(of: snap.id)) }
-            guard let folder = sortDestination(name: snap.name, kind: kind) else { return }
-            do {
-                try await engine.moveStorage(snap.id, to: folder)
-                sorted.insert(snap.id)
-                UserDefaults.standard.set(Array(sorted.suffix(2000)), forKey: "sortedTransfers")
-                transfer(snap.id)?.sortedTo = folder
-            } catch {
-                alert = String(localized: "Couldn't move “\(snap.name)” to \(folder.path): \(error.localizedDescription)")
+        guard !sorted.contains(snap.id) else { return original }
+        let kind: Kind
+        if let known = transfer(snap.id)?.kind { kind = known }
+        else { kind = Kind.classify(name: snap.name, files: await engine.files(of: snap.id)) }
+        guard let folder = sortDestination(name: snap.name, kind: kind) else { return original }
+        do {
+            try await engine.moveStorage(snap.id, to: folder)
+            sorted.insert(snap.id)
+            UserDefaults.standard.set(Array(sorted.suffix(2000)), forKey: "sortedTransfers")
+            transfer(snap.id)?.sortedTo = folder
+            // libtorrent moves in the background; the snapshot's save path changes when it is done.
+            let target = folder.standardizedFileURL.resolvingSymlinksInPath().path
+            for _ in 0..<1800 {
+                if let t = transfer(snap.id),
+                   URL(fileURLWithPath: t.snap.savePath).standardizedFileURL.resolvingSymlinksInPath().path == target,
+                   t.snap.state != .checking { return folder }
+                if transfer(snap.id) == nil { return folder }
+                try? await Task.sleep(for: .seconds(1))
             }
+            return folder
+        } catch {
+            alert = String(localized: "Couldn't move “\(snap.name)” to \(folder.path): \(error.localizedDescription)")
+            return original
         }
     }
 }

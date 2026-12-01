@@ -40,6 +40,14 @@ Privacy and laptop rules, in Settings:
 
 **VirusTotal** checks programs, installers and archives with your own free API key (kept in the Keychain). Each file is looked up by its SHA-256 as soon as that file finishes, without waiting for the rest of the torrent; a torrent only carries piece hashes, so there is nothing to look up before the files arrive. Only the fingerprint leaves your Mac; uploading a file VirusTotal hasn't seen is a separate, confirmed step. Three or more detections mark the transfer red. Any file on disk can be checked from File › Check a File with VirusTotal (⇧⌘K).
 
+**A script of your own** can run when a download finishes (Settings › General). It gets the full path, name, folder and info hash as arguments, and `SHOAL_PATH`, `SHOAL_NAME`, `SHOAL_FOLDER`, `SHOAL_HASH`, `SHOAL_SIZE`, `SHOAL_KIND` in the environment, after smart sorting has moved the files. Values are passed as arguments, never through a shell command line, and blocked torrents never run it. Output goes to `~/Library/Logs/Shoal/completion-script.log`. For example, a Telegram message:
+
+```sh
+#!/bin/sh
+curl -s "https://api.telegram.org/bot$TOKEN/sendMessage" \
+  --data-urlencode chat_id="$CHAT_ID" --data-urlencode text="Downloaded: $SHOAL_NAME"
+```
+
 **Speed schedule** switches to other limits for part of the day on chosen weekdays (for example slower from 08:00 to 23:00, unlimited at night); windows can cross midnight. **Sharing goals** stop a finished download once its ratio reaches a target or after a number of days, by pausing it or removing it from the list while keeping the files.
 
 **Smart sorting** moves finished downloads out of the download folder: films to Movies, series to a folder per show and season (`TV Shows/Show/Season 1`), music to Music, apps to their own folder. Transfers keep sharing from the new place.

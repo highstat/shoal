@@ -80,6 +80,7 @@ private struct GeneralSettings: View {
                     }
                 }
             }
+            CompletionScriptSettings()
             Section("Notifications") {
                 Toggle("Notify when a download finishes", isOn: $notifications.enabled)
                 if notifications.enabled && notifications.denied {
@@ -205,6 +206,47 @@ private struct PrivacySettings: View {
         }
         .formStyle(.grouped)
         .padding(.vertical, 8)
+    }
+}
+
+private struct CompletionScriptSettings: View {
+    @AppStorage("scriptEnabled") private var enabled = false
+    @AppStorage("scriptPath") private var path = ""
+
+    var body: some View {
+        let script = CompletionScript.shared
+        Section {
+            Toggle("Run a script when a download finishes", isOn: $enabled)
+            LabeledContent("Script") {
+                HStack {
+                    Text(path.isEmpty ? String(localized: "None") : (path as NSString).abbreviatingWithTildeInPath)
+                        .lineLimit(1).truncationMode(.head).foregroundStyle(.secondary)
+                    Button("Choose…") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseDirectories = false
+                        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
+                        if panel.runModal() == .OK, let url = panel.url { path = url.path; enabled = true }
+                    }
+                }
+            }
+            HStack {
+                Button(script.running > 0 ? "Running…" : "Run Test") { script.test() }
+                    .disabled(path.isEmpty || script.running > 0)
+                Button("Show Log") {
+                    let log = CompletionScript.logFile
+                    if FileManager.default.fileExists(atPath: log.path) { NSWorkspace.shared.open(log) }
+                    else { NSWorkspace.shared.open(log.deletingLastPathComponent().deletingLastPathComponent()) }
+                }
+                Spacer()
+                if let result = script.lastResult {
+                    Text(String(localized: "Last run: \(result)")).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("When a download finishes")
+        } footer: {
+            Text("Arguments: full path, name, folder, info hash. Also in the environment: SHOAL_PATH, SHOAL_NAME, SHOAL_FOLDER, SHOAL_HASH, SHOAL_SIZE (bytes), SHOAL_KIND (films, series, apps, music, other). Runs after smart sorting, with the new path. Stopped after 10 minutes.")
+        }
     }
 }
 

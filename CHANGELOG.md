@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run your own script when a download finishes, with the final path as arguments and SHOAL_* variables, after smart sorting.
 - VirusTotal: programs, installers and archives are looked up by SHA-256 as each file finishes; manual checks and confirmed uploads; any file on disk from the File menu.
 - Speed schedule: other limits for part of the day on chosen weekdays, including overnight windows.
 - Sharing goals: stop or remove finished downloads after a ratio or a number of days.

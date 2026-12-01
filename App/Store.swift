@@ -160,9 +160,13 @@ final class Store {
         engine.start { snaps, completed in
             Task { @MainActor in
                 Store.shared.apply(snaps)
-                completed.forEach {
-                    DownloadNotifications.shared.finished($0)
-                    Store.shared.sortFinished($0)
+                for snap in completed {
+                    DownloadNotifications.shared.finished(snap)
+                    guard snap.trust != .blocked else { continue }
+                    Task {
+                        let folder = await Store.shared.sortFinished(snap)
+                        CompletionScript.shared.run(for: snap, in: folder, kind: Store.shared.transfer(snap.id)?.kind)
+                    }
                 }
             }
         }
