@@ -160,7 +160,7 @@ final class Feeds {
         }
     }
 
-    nonisolated static func fetch(_ url: URL) async throws -> (title: String?, items: [FeedItem]) {
+    @concurrent nonisolated static func fetch(_ url: URL) async throws -> (title: String?, items: [FeedItem]) {
         var request = URLRequest(url: url, timeoutInterval: 30)
         request.setValue("Shoal", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)

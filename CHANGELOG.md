@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: release builds of 0.1.0 crashed as soon as a torrent or magnet link was added. Engine calls now return to the main thread correctly in optimised builds.
 - Run your own script when a download finishes, with the final path as arguments and SHOAL_* variables, after smart sorting.
 - VirusTotal: programs, installers and archives are looked up by SHA-256 as each file finishes; manual checks and confirmed uploads; any file on disk from the File menu.
 - Speed schedule: other limits for part of the day on chosen weekdays, including overnight windows.

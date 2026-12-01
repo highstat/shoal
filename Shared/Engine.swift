@@ -168,7 +168,7 @@ nonisolated final class Engine: @unchecked Sendable {
     /// One synchronous poll, for tools and tests.
     func snapshot() -> [TransferSnapshot] { queue.sync { pollAndList() ?? [] } }
 
-    private func perform<T: Sendable>(_ body: @escaping @Sendable (OpaquePointer) throws -> T) async throws -> T {
+    @concurrent private func perform<T: Sendable>(_ body: @escaping @Sendable (OpaquePointer) throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { cont in
             queue.async { [self] in
                 guard let session else { return cont.resume(throwing: EngineError(message: "The engine is not running.")) }
@@ -182,7 +182,7 @@ nonisolated final class Engine: @unchecked Sendable {
     }
 
     @discardableResult
-    func addMagnet(_ uri: String, saveTo folder: URL) async throws -> String {
+    @concurrent func addMagnet(_ uri: String, saveTo folder: URL) async throws -> String {
         try await perform { s in
             var id = [CChar](repeating: 0, count: 65), err = [CChar](repeating: 0, count: 512)
             guard shoal_add_magnet(s, uri, folder.path, &id, &err, err.count) == 0 else {
@@ -193,7 +193,7 @@ nonisolated final class Engine: @unchecked Sendable {
     }
 
     @discardableResult
-    func addTorrentFile(_ file: URL, saveTo folder: URL) async throws -> String {
+    @concurrent func addTorrentFile(_ file: URL, saveTo folder: URL) async throws -> String {
         try await perform { s in
             var id = [CChar](repeating: 0, count: 65), err = [CChar](repeating: 0, count: 512)
             guard shoal_add_torrent_file(s, file.path, folder.path, &id, &err, err.count) == 0 else {
@@ -203,7 +203,7 @@ nonisolated final class Engine: @unchecked Sendable {
         }
     }
 
-    func files(of id: String) async -> [FileSnapshot] {
+    @concurrent func files(of id: String) async -> [FileSnapshot] {
         (try? await perform { s -> [FileSnapshot] in
             let n = Int(shoal_files(s, id, nil, 0))
             guard n > 0 else { return [] }
@@ -213,7 +213,7 @@ nonisolated final class Engine: @unchecked Sendable {
         }) ?? []
     }
 
-    func prepare(_ token: UInt64, source: String, magnet: Bool) async throws {
+    @concurrent func prepare(_ token: UInt64, source: String, magnet: Bool) async throws {
         try await perform { session in
             var message = [CChar](repeating: 0, count: 512)
             guard shoal_prepare(session, token, source, magnet, &message, message.count) == 0 else {
@@ -222,7 +222,7 @@ nonisolated final class Engine: @unchecked Sendable {
         }
     }
 
-    func manifest(_ token: UInt64) async throws -> [FileSnapshot] {
+    @concurrent func manifest(_ token: UInt64) async throws -> [FileSnapshot] {
         try await perform { session in
             var message = [CChar](repeating: 0, count: 512)
             let n = shoal_manifest(session, token, nil, 0, &message, message.count)
@@ -236,7 +236,7 @@ nonisolated final class Engine: @unchecked Sendable {
         }
     }
 
-    func reviewContents(_ token: UInt64) async throws -> ReviewContents {
+    @concurrent func reviewContents(_ token: UInt64) async throws -> ReviewContents {
         try await perform { session in
             var contents = shoal_contents()
             var message = [CChar](repeating: 0, count: 512)
@@ -250,7 +250,7 @@ nonisolated final class Engine: @unchecked Sendable {
         }
     }
 
-    func importExisting(_ source: URL, folder: URL) async throws -> String {
+    @concurrent func importExisting(_ source: URL, folder: URL) async throws -> String {
         try await perform { session in
             var id = [CChar](repeating: 0, count: 65)
             var message = [CChar](repeating: 0, count: 512)
@@ -261,7 +261,7 @@ nonisolated final class Engine: @unchecked Sendable {
         }
     }
 
-    func startSelected(_ token: UInt64, folder: URL, indices: Set<Int>) async throws -> String {
+    @concurrent func startSelected(_ token: UInt64, folder: URL, indices: Set<Int>) async throws -> String {
         try await perform { session in
             var id = [CChar](repeating: 0, count: 65)
             var message = [CChar](repeating: 0, count: 512)
@@ -274,7 +274,7 @@ nonisolated final class Engine: @unchecked Sendable {
     }
 
     func cancelReview(_ token: UInt64) { fire { shoal_cancel_review($0, token) } }
-    func recheck(_ id: String, folder: URL) async throws {
+    @concurrent func recheck(_ id: String, folder: URL) async throws {
         try await perform { session in
             var message = [CChar](repeating: 0, count: 512)
             guard shoal_recheck_folder(session, id, folder.path, &message, message.count) == 0 else {
@@ -283,7 +283,7 @@ nonisolated final class Engine: @unchecked Sendable {
         }
     }
 
-    func downloadNext(_ id: String, file: Int?) async -> Bool {
+    @concurrent func downloadNext(_ id: String, file: Int?) async -> Bool {
         (try? await perform { shoal_download_next($0, id, Int32(file ?? -1)) }) ?? false
     }
 
@@ -301,7 +301,7 @@ nonisolated final class Engine: @unchecked Sendable {
     /// nil sends traffic through every interface.
     func bind(interface name: String?) { fire { shoal_bind_interface($0, name ?? "") } }
 
-    func moveStorage(_ id: String, to folder: URL) async throws {
+    @concurrent func moveStorage(_ id: String, to folder: URL) async throws {
         try await perform { session in
             var message = [CChar](repeating: 0, count: 512)
             guard shoal_move_storage(session, id, folder.path, &message, message.count) == 0 else {
@@ -311,7 +311,7 @@ nonisolated final class Engine: @unchecked Sendable {
     }
 
     /// Returns the number of blocked ranges, or nil if the file couldn't be read.
-    func setIPFilter(_ file: URL?) async -> Int? {
+    @concurrent func setIPFilter(_ file: URL?) async -> Int? {
         let count = (try? await perform { shoal_set_ip_filter($0, file?.path ?? "") }) ?? -1
         return count < 0 ? nil : Int(count)
     }
