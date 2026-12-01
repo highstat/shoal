@@ -51,6 +51,7 @@ typedef struct {
     bool queued;
     bool rate_limited;
     bool storage_missing;
+    int disk_issue;
     int next_file;
     bool gated;                // payload held back until the contents check passes
     float progress;            // 0...1 of wanted bytes
@@ -78,6 +79,19 @@ typedef struct {
     int64_t done;
     int priority;              // 0 = skip, 4 = normal, 7 = top
 } shoal_file;
+
+enum { SHOAL_DISK_OK, SHOAL_DISK_UNAVAILABLE, SHOAL_DISK_MISSING_FILES, SHOAL_DISK_FULL,
+       SHOAL_DISK_PERMISSION, SHOAL_DISK_FILES_LIMIT };
+// profile: 0 = Halo (light), 1 = Orbit, 2 = Nova. loopback keeps all traffic on 127.0.0.1 (tests).
+// Returns NULL with errno set; EBUSY means another process holds state_dir.
+shoal_session *shoal_session_open(const char *state_dir, int port, const char *agent, int profile, bool loopback);
+void shoal_set_profile(shoal_session *s, int profile);
+int shoal_mapped_port(shoal_session *s);
+// True when the bundled libtorrent tries TCP before uTP for this session.
+bool shoal_tcp_first(shoal_session *s);
+// Connection and open-file limits chosen for the profile and the process descriptor limit.
+int shoal_connection_limit(shoal_session *s);
+int shoal_file_limit(shoal_session *s);
 
 // Creates a session. state_dir holds resume data and the session state; it is created if missing.
 shoal_session *shoal_session_create(const char *state_dir, int listen_port, const char *user_agent);

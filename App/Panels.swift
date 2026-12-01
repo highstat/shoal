@@ -74,6 +74,7 @@ private struct GeneralSettings: View {
     @Environment(Store.self) private var store
     @AppStorage("downloadLimitKB") private var downloadKB = 0
     @AppStorage("uploadLimitKB") private var uploadKB = 0
+    @AppStorage("performanceProfile") private var profile = 1
     @AppStorage("listenPort") private var port = 51413
     @AppStorage("playbackPlayer") private var playbackPlayer = "shoal"
     @AppStorage("playbackApplication") private var playbackApplication = ""
@@ -81,6 +82,7 @@ private struct GeneralSettings: View {
     @State private var handlerMessage: String?
 
     var body: some View {
+        @Bindable var metrics = MetricPreferences.shared
         @Bindable var notifications = DownloadNotifications.shared
         Form {
             Section("Downloads") {
@@ -125,12 +127,30 @@ private struct GeneralSettings: View {
                 Text("Playback")
             }
             Section("Speed") {
+                Picker("Performance profile", selection: $profile) {
+                    Text("Halo").tag(0)
+                    Text("Orbit").tag(1)
+                    Text("Nova").tag(2)
+                }
+                .onChange(of: profile) { store.engine.setProfile(profile) }
+                Toggle("Show exact byte counts and rates", isOn: $metrics.exact)
                 TextField("Download limit, KB/s (0 = none)", value: $downloadKB, format: .number)
                 TextField("Upload limit, KB/s (0 = none)", value: $uploadKB, format: .number)
                     .onSubmit { store.applyLimits(downloadKB: downloadKB, uploadKB: uploadKB) }
                 Button("Apply Limits") { store.applyLimits(downloadKB: downloadKB, uploadKB: uploadKB) }
             }
             Section("Network") {
+                LabeledContent("Router port mapping") {
+                    switch store.mappedPort {
+                    case -2: Text("Disabled")
+                    case -1: Text("Not available from this router")
+                    case 0: Text("Waiting for router")
+                    default: Text("Mapped port \(store.mappedPort.formatted(.number.grouping(.never)))")
+                    }
+                }
+                LabeledContent("Engine") {
+                    Text("libtorrent \(Engine.libtorrentVersion) · \(store.engine.tcpFirst ? "TCP first, uTP fallback" : "uTP first")")
+                }
                 TextField("Listening port", value: $port, format: .number.grouping(.never))
                 Text("Takes effect the next time Shoal starts.").font(.caption).foregroundStyle(.secondary)
             }
@@ -566,7 +586,7 @@ struct MenuBarView: View {
                 ForEach(store.transfers.filter(\.isOnTheMove).prefix(6)) { x in
                     HStack(spacing: 8) {
                         Image(systemName: (x.kind ?? .other).symbol).foregroundStyle(.secondary).frame(width: 16)
-                        Text(x.snap.name).lineLimit(1).truncationMode(.middle)
+                        Text(x.displayName).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Text(x.snap.eta.map(Format.duration) ?? "—").foregroundStyle(.secondary).monospacedDigit()
                     }

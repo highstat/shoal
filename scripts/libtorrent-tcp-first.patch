@@ -1,0 +1,87 @@
+--- a/include/libtorrent/settings_pack.hpp
++++ b/include/libtorrent/settings_pack.hpp
+@@ -1086,6 +1086,9 @@
+ 			// updated) are not removed, and remain in use until they are
+ 			// naturally evicted.
+ 			apply_filter_to_dht,
++
++			// Try TCP first for peers with unknown transport support.
++			prefer_tcp_connections,
+ 
+ 			max_bool_setting_internal
+ 		};
+--- a/src/settings_pack.cpp
++++ b/src/settings_pack.cpp
+@@ -221,6 +221,7 @@
+ 		SET(disk_disable_copy_on_write, false, nullptr),
+ 		SET(allow_multiple_connections_per_pid, false, nullptr),
+ 		SET(apply_filter_to_dht, true, nullptr),
++		SET(prefer_tcp_connections, false, nullptr),
+ 	}});
+ 
+ 	CONSTEXPR_SETTINGS
+--- a/include/libtorrent/aux_/torrent_peer.hpp
++++ b/include/libtorrent/aux_/torrent_peer.hpp
+@@ -193,6 +193,7 @@
+ 		std::uint32_t supports_utp:1;
+ 		// we have been connected via uTP at least once
+ 		std::uint32_t confirmed_supports_utp:1;
++		std::uint32_t tried_tcp:1;
+ 		std::uint32_t supports_holepunch:1;
+ 		// this is set to one for web seeds. Web seeds
+ 		// are not stored in the policy m_peers list,
+--- a/src/torrent_peer.cpp
++++ b/src/torrent_peer.cpp
+@@ -156,6 +156,7 @@
+ 		, banned(false)
+ 		, supports_utp(true) // assume peers support utp
+ 		, confirmed_supports_utp(false)
++		, tried_tcp(false)
+ 		, supports_holepunch(false)
+ 		, web_seed(false)
+ 		, protocol_v2(false)
+--- a/src/torrent.cpp
++++ b/src/torrent.cpp
+@@ -8195,7 +8195,8 @@
+ 		{
+ 			if (settings().get_bool(settings_pack::enable_outgoing_utp)
+ 				&& (!settings().get_bool(settings_pack::enable_outgoing_tcp)
+-					|| peerinfo->supports_utp
++					|| (peerinfo->supports_utp && (peerinfo->tried_tcp
++						|| !settings().get_bool(settings_pack::prefer_tcp_connections)))
+ 					|| peerinfo->confirmed_supports_utp))
+ 			{
+ 				sm = m_ses.utp_socket_manager();
+--- a/src/peer_connection.cpp
++++ b/src/peer_connection.cpp
+@@ -4286,7 +4286,7 @@
+ 					if (tor && p)
+ 					{
+ 						aux::torrent_peer* pi = p->peer_info_struct();
+-						tor->connect_to_peer(pi, true);
++						if (pi) tor->connect_to_peer(pi, true);
+ 					}
+ 				});
+ 			}
+@@ -4325,6 +4325,21 @@
+ #endif
+ 
+ 		if (m_disconnecting) return;
++
++		// A uTP-only peer may accept TCP and close it during the handshake.
++		// Let the normal peer picker retry it over uTP on either kind of failure.
++		if (m_outgoing && !is_utp(m_socket) && !m_holepunch_mode && m_peer_info
++			&& !m_peer_info->tried_tcp && m_peer_info->supports_utp
++			&& (op == operation_t::connect || in_handshake())
++			&& (ec == error::connection_refused || ec == error::connection_reset
++				|| ec == error::eof || ec == error::broken_pipe || ec == error::timed_out
++				|| ec == errors::timed_out || ec == errors::timed_out_no_handshake)
++			&& m_settings.get_bool(settings_pack::prefer_tcp_connections)
++			&& m_settings.get_bool(settings_pack::enable_outgoing_utp))
++		{
++			m_peer_info->tried_tcp = true;
++			fast_reconnect(true);
++		}
+ 
+ 		set_close_reason(m_socket, error_to_close_reason(ec));
+ 		close_reason_t const close_reason = get_close_reason(m_socket);

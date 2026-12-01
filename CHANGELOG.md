@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2
+
+- Faster downloads: the bundled libtorrent tries TCP before uTP and falls back to uTP for peers that refuse TCP (`scripts/libtorrent-tcp-first.patch`). From a local seed over loopback, 128 MiB took 0.46 s instead of 1.18 s. On the public Debian netinst swarm, 300 MB took 30–37 s, while uTP-first took 39 s or more and twice did not reach 300 MB within 60 s.
+- Fixed: a new transfer whose trackers did not answer could find no peers for up to 15 minutes, because its first DHT lookup ran before the routing table had any nodes. Shoal now asks the DHT again at 1, 3, 6 and 12 s while a transfer has no peers.
+- Speed profiles in Settings › General: Halo (light, uTP first), Orbit (default) and Nova. Connection and open-file limits are sized from the process limit, which Shoal now raises from the GUI default of 256.
+- Disk problems get their own messages and actions: a full disk, missing permissions, too many open files, and downloaded files that were deleted (Locate or Retry re-checks them). A download disk that is simply unmounted is not mistaken for deleted files.
+- Only one Shoal uses a data folder at a time. Opening a second copy brings the running one forward.
+- Router port mapping status and the engine in Settings › General › Network. Rename a transfer in its details. Optional exact byte counts.
+- Writes to disk with pwrite instead of memory-mapped files.
+
 ## 0.2.1
 
 - App Updates, a beta that is off by default. Turn it on in Settings › General › Beta to get it in the sidebar and under File (⇧⌘U). It checks the apps in Applications against their developer's Sparkle feed, the Mac App Store and Homebrew; shows what's new and downloads the developer's own file into your download folder, marked for Gatekeeper and checked with VirusTotal when a key is set. Skip a version, or check once a day.

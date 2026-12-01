@@ -30,6 +30,7 @@ nonisolated struct TransferSnapshot: Sendable, Equatable, Identifiable {
     var gated: Bool
     var queued: Bool
     var rateLimited: Bool
+    var diskIssue: Int
     var storageMissing: Bool
     var nextFile: Int?
     var progress: Double
@@ -54,7 +55,7 @@ nonisolated struct TransferSnapshot: Sendable, Equatable, Identifiable {
         return TimeInterval(totalWanted - totalWantedDone) / TimeInterval(downloadRate)
     }
     /// Finished downloading. A blocked torrent has nothing wanted, which libtorrent reports as "finished"; it is not done.
-    var isDone: Bool { (state == .finished || state == .seeding) && !gated && hasMetadata && totalWanted > 0 && trust != .blocked }
+    var isDone: Bool { (state == .finished || state == .seeding) && diskIssue == 0 && !storageMissing && !gated && hasMetadata && totalWanted > 0 && trust != .blocked }
 }
 
 nonisolated struct FileSnapshot: Sendable, Equatable, Identifiable {
@@ -102,6 +103,7 @@ nonisolated extension TransferSnapshot {
         sequential = s.sequential
         queued = s.queued
         rateLimited = s.rate_limited
+        diskIssue = Int(s.disk_issue)
         storageMissing = s.storage_missing
         nextFile = s.next_file >= 0 ? Int(s.next_file) : nil
         gated = s.gated
@@ -130,18 +132,34 @@ nonisolated final class Engine: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var buffer: [shoal_status] = []
 
-    init(stateDirectory: URL, port: Int = 51413) {
+    private(set) var startupError: Int32 = 0
+    private(set) var tcpFirst = false
+    private(set) var limits = (connections: 0, files: 0)
+
+    /// A sentence for the person, or nil when the session started.
+    var startupMessage: String? {
+        switch startupError {
+        case 0: nil
+        case EBUSY: String(localized: "Shoal is already running with this data folder.")
+        default: String(cString: strerror(startupError))
+        }
+    }
+
+    init(stateDirectory: URL, port: Int = 51413, profile: Int = 1, loopback: Bool = false) {
         let agent = "Shoal/0.1 libtorrent/\(String(cString: shoal_version()))"
         queue.sync {
-            try? FileManager.default.createDirectory(at: stateDirectory, withIntermediateDirectories: true)
-            session = shoal_session_create(stateDirectory.path, Int32(port), agent)
+            session = shoal_session_open(stateDirectory.path, Int32(clamping: port), agent, Int32(clamping: profile), loopback)
+            if let session {
+                tcpFirst = shoal_tcp_first(session)
+                limits = (Int(shoal_connection_limit(session)), Int(shoal_file_limit(session)))
+            } else { startupError = errno }
         }
     }
 
     static var libtorrentVersion: String { String(cString: shoal_version()) }
 
     /// Calls `onUpdate` on the engine queue roughly every `interval` seconds with fresh snapshots.
-    func start(interval: TimeInterval = 1, onUpdate: @escaping @Sendable ([TransferSnapshot], [TransferSnapshot]) -> Void) {
+    func start(interval: TimeInterval = 1, onUpdate: @escaping @Sendable ([TransferSnapshot], [TransferSnapshot], Int) -> Void) {
         queue.async { [self] in
             let t = DispatchSource.makeTimerSource(queue: queue)
             t.schedule(deadline: .now(), repeating: interval, leeway: .milliseconds(100))
@@ -149,7 +167,7 @@ nonisolated final class Engine: @unchecked Sendable {
                 guard let self, let snaps = self.pollAndList() else { return }
                 guard let session else { return }
                 let completed = snaps.filter { shoal_take_download_completions(session, $0.id) > 0 && $0.trust != .blocked }
-                onUpdate(snaps, completed)
+                onUpdate(snaps, completed, Int(shoal_mapped_port(session)))
             }
             timer = t
             t.resume()
@@ -296,6 +314,13 @@ nonisolated final class Engine: @unchecked Sendable {
     func setSequential(_ id: String, _ on: Bool) { fire { shoal_set_sequential($0, id, on) } }
     func overrideTrust(_ id: String) { fire { shoal_override_trust($0, id) } }
     func setRateLimits(download: Int, upload: Int) { fire { shoal_set_rate_limits($0, Int32(download), Int32(upload)) } }
+    func setProfile(_ profile: Int) {
+        fire { [self] in
+            shoal_set_profile($0, Int32(clamping: profile))
+            tcpFirst = shoal_tcp_first($0)
+        }
+    }
+
     func pauseAll(_ paused: Bool) { fire { shoal_pause_all($0, paused) } }
     func setEncryption(required: Bool) { fire { shoal_set_encryption($0, required) } }
     /// nil sends traffic through every interface.

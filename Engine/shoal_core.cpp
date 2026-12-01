@@ -18,6 +18,14 @@
 #include <libtorrent/version.hpp>
 #include <libtorrent/write_resume_data.hpp>
 
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/sysctl.h>
+#include <sys/syslimits.h>
+#include <unistd.h>
+#include <optional>
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -137,7 +145,106 @@ Trust check_contents(lt::torrent_info const &ti) {
 
 }  // namespace
 
+namespace {
+struct StateLock {
+    int fd = -1;
+    ~StateLock() { if (fd >= 0) close(fd); }
+};
+
+struct Limits { int connections, files, per_transfer, active; };
+
+// GUI apps start with a soft limit of 256 descriptors. Every TCP peer and open file needs one.
+void raise_descriptor_limit() {
+    rlimit descriptors{};
+    if (getrlimit(RLIMIT_NOFILE, &descriptors) != 0) return;
+    rlim_t want = std::min<rlim_t>(descriptors.rlim_max, OPEN_MAX);
+    int per_process = 0;
+    size_t size = sizeof per_process;
+    if (sysctlbyname("kern.maxfilesperproc", &per_process, &size, nullptr, 0) == 0 && per_process > 0)
+        want = std::min<rlim_t>(want, rlim_t(per_process));
+    if (want > descriptors.rlim_cur) {
+        descriptors.rlim_cur = want;
+        setrlimit(RLIMIT_NOFILE, &descriptors);
+    }
+}
+
+// SHOAL_TCP_FIRST=0 turns the preference off, for comparisons.
+bool tcp_first_wanted(int profile) {
+    char const *env = getenv("SHOAL_TCP_FIRST");
+    if (env && *env) return std::strcmp(env, "0") != 0;
+    return profile != 0;
+}
+
+Limits profile_limits(int profile) {
+    static constexpr Limits profiles[] = {{80, 24, 32, 2}, {240, 64, 120, 4}, {600, 128, 240, 8}};
+    auto limits = profiles[std::clamp(profile, 0, 2)];
+    rlimit descriptors{};
+    if (getrlimit(RLIMIT_NOFILE, &descriptors) == 0) {
+        int available = int(std::min<rlim_t>(descriptors.rlim_cur, 8192));
+        available = std::max(4, available - std::max(32, available / 4));
+        limits.files = std::min(limits.files, std::max(1, available / 4));
+        limits.connections = std::min(limits.connections, available - limits.files);
+    }
+    limits.per_transfer = std::min(limits.per_transfer, limits.connections);
+    return limits;
+}
+
+bool configure(lt::settings_pack &p, int profile, Limits limits) {
+    p.set_int(lt::settings_pack::connections_limit, limits.connections);
+    p.set_int(lt::settings_pack::file_pool_size, limits.files);
+    p.set_int(lt::settings_pack::active_downloads, limits.active);
+    p.set_int(lt::settings_pack::disk_write_mode, lt::settings_pack::always_pwrite);
+    // Stock Homebrew libtorrent also builds Shoal. The bundled library adds this preference.
+    int tcp_first = lt::setting_by_name("prefer_tcp_connections");
+    if (tcp_first < 0) return false;
+    bool on = tcp_first_wanted(profile);
+    p.set_bool(tcp_first, on);
+    return on;
+}
+
+int disk_issue(lt::error_code const &e) {
+    if (e.category() != lt::generic_category() && e.category() != lt::system_category()) return 0;
+    switch (e.value()) {
+        case ENOSPC: case EDQUOT: return SHOAL_DISK_FULL;
+        case EACCES: case EPERM: case EROFS: return SHOAL_DISK_PERMISSION;
+        case EMFILE: case ENFILE: return SHOAL_DISK_FILES_LIMIT;
+        default: return 0;
+    }
+}
+
+// A sparse or partially downloaded file is only expected if at least one
+// verified piece overlaps it. Unselected files can live in the part file.
+int restored_storage(lt::add_torrent_params const &a) {
+    std::error_code ec;
+    if (!fs::is_directory(a.save_path, ec))
+        return ec && ec != std::errc::no_such_file_or_directory ? 0 : SHOAL_DISK_UNAVAILABLE;
+    if (!a.ti || !a.renamed_files.empty()) return 0;
+    auto const &layout = a.ti->layout();
+    for (auto i : layout.file_range()) {
+        if (layout.pad_file_at(i) || layout.file_size(i) == 0 ||
+            (int(i) < int(a.file_priorities.size()) && a.file_priorities[int(i)] == lt::dont_download)) continue;
+        auto path = fs::path(a.save_path) / layout.file_path(i);
+        if (fs::exists(path, ec) || ec) continue;
+        if (a.flags & lt::torrent_flags::seed_mode) return SHOAL_DISK_MISSING_FILES;
+        auto first = layout.map_file(i, 0, 1).piece;
+        auto last = layout.map_file(i, layout.file_size(i) - 1, 1).piece;
+        for (auto piece = first; piece <= last && int(piece) < a.have_pieces.size(); ++piece)
+            if (a.have_pieces[piece]) return SHOAL_DISK_MISSING_FILES;
+    }
+    return 0;
+}
+} // namespace
+
 struct shoal_session {
+    StateLock lock; // Released after the libtorrent session and all disk jobs.
+    Limits limits = profile_limits(1);
+    std::map<std::string, int> disk_issues;
+    using MapKey = std::tuple<lt::address, lt::portmap_transport, lt::port_mapping_t>;
+    std::map<MapKey, int> mapped_ports;
+    bool mapping_failed = false;
+    std::chrono::steady_clock::time_point mapping_since = std::chrono::steady_clock::now();
+    bool mapping_enabled = true;
+    bool tcp_first = false;
     std::unique_ptr<lt::session> ses;
     fs::path dir;
     std::map<std::string, lt::torrent_handle> handles;
@@ -160,6 +267,8 @@ struct shoal_session {
     std::map<std::string, Boost> next;
     std::set<lt::torrent_handle> received_piece;
     std::map<lt::torrent_handle, unsigned> pending_completions;
+    // Extra DHT announces shortly after a torrent is added (see retry_dht).
+    std::map<lt::torrent_handle, std::pair<std::chrono::steady_clock::time_point, int>> dht_retry;
     int download_limit = 0;
     int listen_port = 51413;
     std::set<std::string> relocating;
@@ -212,6 +321,8 @@ struct shoal_session {
     void track(lt::torrent_handle const &h) {
         std::string id = stable_id(h, h.info_hashes());
         if (handles.count(id)) return;
+        h.set_max_connections(limits.per_transfer);
+        dht_retry[h] = {std::chrono::steady_clock::now(), 0};
         ids[h] = id;
         handles[id] = h;
         Boost b;
@@ -265,25 +376,62 @@ struct shoal_session {
             } else if (auto *rm = lt::alert_cast<lt::torrent_removed_alert>(a)) {
                 std::string id = stable_id(rm->handle, rm->info_hashes);
                 ids.erase(rm->handle);
+                disk_issues.erase(id);
                 handles.erase(id); status.erase(id); trust.erase(id); errors.erase(id);
                 std::error_code ec;
+                fs::remove(dir / "resume" / (id + ".missing"), ec);
                 fs::remove(resume_path(id), ec);
                 fs::remove(boost_path(id), ec);
-                next.erase(id); relocating.erase(id); pending_completions.erase(rm->handle); received_piece.erase(rm->handle);
+                next.erase(id); relocating.erase(id); pending_completions.erase(rm->handle); received_piece.erase(rm->handle); dht_retry.erase(rm->handle);
             } else if (auto *moved = lt::alert_cast<lt::storage_moved_alert>(a)) {
                 auto id = stable_id(moved->handle, moved->handle.info_hashes());
                 relocating.erase(id);
+                disk_issues.erase(id);
+                std::error_code ec; fs::remove(dir / "resume" / (id + ".missing"), ec);
                 errors.erase(id);
                 request_resume(moved->handle);
             } else if (auto *failed = lt::alert_cast<lt::storage_moved_failed_alert>(a)) {
                 auto id = stable_id(failed->handle, failed->handle.info_hashes());
                 relocating.erase(id);
                 errors[id] = failed->error.message();
+            } else if (auto *mapped = lt::alert_cast<lt::portmap_alert>(a)) {
+                MapKey key{mapped->local_address, mapped->map_transport, mapped->mapping};
+                if (mapping_enabled && mapped->external_port > 0)
+                    mapped_ports[key] = mapped->external_port;
+                else mapped_ports.erase(key);
+            } else if (auto *failed = lt::alert_cast<lt::portmap_error_alert>(a)) {
+                mapped_ports.erase(MapKey{failed->local_address, failed->map_transport, failed->mapping});
+                mapping_failed = true;
             } else if (auto *te = lt::alert_cast<lt::torrent_error_alert>(a)) {
-                errors[stable_id(te->handle, te->handle.info_hashes())] = te->error.message();
+                auto id = stable_id(te->handle, te->handle.info_hashes());
+                if (int issue = disk_issue(te->error)) disk_issues[id] = issue;
+                errors[id] = te->error.message();
             } else if (auto *fe = lt::alert_cast<lt::file_error_alert>(a)) {
-                errors[stable_id(fe->handle, fe->handle.info_hashes())] = fe->error.message() + " (" + fe->filename() + ")";
+                auto id = stable_id(fe->handle, fe->handle.info_hashes());
+                if (int issue = disk_issue(fe->error)) disk_issues[id] = issue;
+                errors[id] = fe->error.message() + " (" + fe->filename() + ")";
             }
+        }
+        retry_dht();
+    }
+
+    // The first DHT announce happens while the routing table is still empty, often before the
+    // bootstrap routers' DNS lookups finish. It finds nothing, and the next regular announce is
+    // up to 15 minutes away. Ask again a few times while the torrent has no peers.
+    void retry_dht() {
+        static constexpr std::chrono::seconds steps[] = {std::chrono::seconds(1), std::chrono::seconds(3), std::chrono::seconds(6), std::chrono::seconds(12)};
+        auto now = std::chrono::steady_clock::now();
+        for (auto it = dht_retry.begin(); it != dht_retry.end();) {
+            auto &[start, step] = it->second;
+            if (now - start < steps[step]) { ++it; continue; }
+            lt::torrent_handle const &h = it->first;
+            if (h.is_valid()) {
+                auto st = h.status({});
+                bool wants_peers = st.state == lt::torrent_status::downloading_metadata || st.state == lt::torrent_status::downloading;
+                if (wants_peers && st.num_peers == 0 && !(st.flags & (lt::torrent_flags::paused | lt::torrent_flags::upload_mode)))
+                    h.force_dht_announce();
+            }
+            if (++step == int(std::size(steps))) it = dht_retry.erase(it); else ++it;
         }
     }
 };
@@ -291,11 +439,24 @@ struct shoal_session {
 extern "C" {
 
 shoal_session *shoal_session_create(const char *state_dir, int listen_port, const char *user_agent) {
-    auto *s = new shoal_session();
+    return shoal_session_open(state_dir, listen_port, user_agent, 1, false);
+}
+
+shoal_session *shoal_session_open(const char *state_dir, int listen_port, const char *user_agent, int profile, bool loopback) {
+    auto owner = std::make_unique<shoal_session>();
+    auto *s = owner.get();
     s->dir = state_dir;
     std::error_code ec;
+    fs::create_directories(s->dir, ec);
+    if (ec) { errno = ec.value(); return nullptr; }
+    s->lock.fd = open((s->dir / "session.lock").c_str(), O_RDWR | O_CREAT | O_EXLOCK | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (s->lock.fd < 0) {
+        if (errno == EWOULDBLOCK) errno = EBUSY;  // another Shoal holds this state folder
+        return nullptr;
+    }
+    if (ftruncate(s->lock.fd, 0) != 0 || dprintf(s->lock.fd, "%d", getpid()) < 0) return nullptr;
     fs::create_directories(s->dir / "resume", ec);
-
+    if (ec) { errno = ec.value(); return nullptr; }
     lt::session_params params;
     auto state = read_file(s->dir / "session.state");
     if (!state.empty()) {
@@ -304,14 +465,19 @@ shoal_session *shoal_session_create(const char *state_dir, int listen_port, cons
     auto &sp = params.settings;
     s->listen_port = listen_port > 0 ? listen_port : 51413;
     std::string port = std::to_string(s->listen_port);
-    sp.set_str(lt::settings_pack::listen_interfaces, "0.0.0.0:" + port + ",[::]:" + port);
+    raise_descriptor_limit();
+    s->limits = profile_limits(profile);
+    s->tcp_first = configure(sp, profile, s->limits);
+    s->mapping_enabled = !loopback;
+    sp.set_str(lt::settings_pack::listen_interfaces, loopback ? "127.0.0.1:" + port : "0.0.0.0:" + port + ",[::]:" + port);
+    if (loopback) sp.set_str(lt::settings_pack::outgoing_interfaces, "127.0.0.1");
     sp.set_str(lt::settings_pack::user_agent, user_agent ? user_agent : "Shoal");
     sp.set_str(lt::settings_pack::peer_fingerprint, lt::generate_fingerprint("SH", 0, 1));
-    sp.set_int(lt::settings_pack::alert_mask, lt::alert_category::status | lt::alert_category::error | lt::alert_category::storage | lt::alert_category::piece_progress);
-    sp.set_bool(lt::settings_pack::enable_dht, true);
-    sp.set_bool(lt::settings_pack::enable_lsd, true);
-    sp.set_bool(lt::settings_pack::enable_upnp, true);
-    sp.set_bool(lt::settings_pack::enable_natpmp, true);
+    sp.set_int(lt::settings_pack::alert_mask, lt::alert_category::status | lt::alert_category::error | lt::alert_category::storage | lt::alert_category::port_mapping | lt::alert_category::piece_progress);
+    sp.set_bool(lt::settings_pack::enable_dht, !loopback);
+    sp.set_bool(lt::settings_pack::enable_lsd, !loopback);
+    sp.set_bool(lt::settings_pack::enable_upnp, !loopback);
+    sp.set_bool(lt::settings_pack::enable_natpmp, !loopback);
     s->ses = std::make_unique<lt::session>(std::move(params));
 
     // Bring back everything from the last run.
@@ -321,9 +487,19 @@ shoal_session *shoal_session_create(const char *state_dir, int listen_port, cons
         lt::error_code rec;
         lt::add_torrent_params atp = lt::read_resume_data(buf, rec);
         if (rec) continue;
+        auto id = id_of(atp.info_hashes);
+        auto marker = s->dir / "resume" / (id + ".missing");
+        int issue = restored_storage(atp);
+        if (!issue && fs::exists(marker, ec)) issue = SHOAL_DISK_MISSING_FILES;
+        if (issue) {
+            s->disk_issues[id] = issue;
+            if (issue == SHOAL_DISK_MISSING_FILES) write_file(marker, {});
+            atp.flags |= lt::torrent_flags::paused;
+            atp.flags &= ~lt::torrent_flags::auto_managed;
+        }
         s->ses->async_add_torrent(std::move(atp));
     }
-    return s;
+    return owner.release();
 }
 
 void shoal_session_destroy(shoal_session *s, int timeout_ms) {
@@ -532,8 +708,13 @@ int shoal_recheck_folder(shoal_session *s, const char *id, const char *folder, c
         }
         s->handle_alerts();
         s->received_piece.erase(h);
-        if (fs::path(h.status(lt::torrent_handle::query_save_path).save_path).lexically_normal() == root)
+        if (fs::path(h.status(lt::torrent_handle::query_save_path).save_path).lexically_normal() == root) {
+            s->disk_issues.erase(id);
+            std::error_code ec;
+            fs::remove(s->dir / "resume" / (std::string(id) + ".missing"), ec);
+            h.clear_error();
             h.force_recheck();
+        }
         else {
             s->relocating.insert(id);
             h.move_storage(root.string(), lt::move_flags_t::reset_save_path);
@@ -600,11 +781,14 @@ int shoal_list(shoal_session *s, shoal_status *out, int max) {
         copy_str(o.save_path, sizeof o.save_path, st.save_path);
         auto er = s->errors.find(kv.first);
         std::string msg = er != s->errors.end() ? er->second : (st.errc ? st.errc.message() : "");
+        auto issue = s->disk_issues.find(kv.first);
+        o.disk_issue = issue == s->disk_issues.end() ? disk_issue(st.errc) : issue->second;
+        o.storage_missing = o.disk_issue == SHOAL_DISK_UNAVAILABLE;
         copy_str(o.error, sizeof o.error, msg);
         if (!msg.empty() && !st.save_path.empty()) {
             std::error_code disk_error;
             auto exists = fs::exists(st.save_path, disk_error);
-            o.storage_missing = !exists && !disk_error;
+            o.storage_missing |= !exists && !disk_error;
         }
         switch (st.state) {
             case lt::torrent_status::downloading_metadata: o.state = SHOAL_STATE_METADATA; break;
@@ -714,6 +898,16 @@ void shoal_resume(shoal_session *s, const char *id) {
     if (!h.is_valid()) return;
     auto tr = s->trust.find(id);
     if (tr != s->trust.end() && tr->second.state == SHOAL_TRUST_BLOCKED && !tr->second.overridden) return;
+    auto issue = s->disk_issues.find(id);
+    if (issue != s->disk_issues.end()) {
+        if (issue->second == SHOAL_DISK_UNAVAILABLE || issue->second == SHOAL_DISK_MISSING_FILES) {
+            std::error_code ec;
+            if (!fs::is_directory(h.status(lt::torrent_handle::query_save_path).save_path, ec)) return;
+            fs::remove(s->dir / "resume" / (std::string(id) + ".missing"), ec);
+            h.force_recheck();
+        }
+        s->disk_issues.erase(issue);
+    }
     if (!(h.flags() & lt::torrent_flags::upload_mode)) h.set_flags(lt::torrent_flags::auto_managed);
     if (s->errors.erase(id) || h.status().errc) h.clear_error();
     h.resume();
@@ -771,6 +965,27 @@ void shoal_set_rate_limits(shoal_session *s, int download, int upload) {
     s->ses->apply_settings(std::move(p));
 }
 
+void shoal_set_profile(shoal_session *s, int profile) {
+    s->limits = profile_limits(profile);
+    lt::settings_pack settings;
+    s->tcp_first = configure(settings, profile, s->limits);
+    s->ses->apply_settings(std::move(settings));
+    for (auto const &[id, h] : s->handles)
+        if (h.is_valid()) h.set_max_connections(s->limits.per_transfer);
+}
+
+int shoal_mapped_port(shoal_session *s) {
+    if (!s->mapping_enabled) return -2;
+    if (!s->mapped_ports.empty()) return s->mapped_ports.begin()->second;
+    // Routers without UPnP or NAT-PMP often never answer, so libtorrent reports no error.
+    bool silent = std::chrono::steady_clock::now() - s->mapping_since > std::chrono::seconds(30);
+    return s->mapping_failed || silent ? -1 : 0;
+}
+
+bool shoal_tcp_first(shoal_session *s) { return s->tcp_first; }
+int shoal_connection_limit(shoal_session *s) { return s->limits.connections; }
+int shoal_file_limit(shoal_session *s) { return s->limits.files; }
+
 void shoal_pause_all(shoal_session *s, bool paused) {
     if (paused) s->ses->pause(); else s->ses->resume();
 }
@@ -804,6 +1019,10 @@ void shoal_bind_interface(shoal_session *s, const char *interface_name) {
     std::string port = std::to_string(s->listen_port);
     std::string name = interface_name ? interface_name : "";
     lt::settings_pack p;
+    s->mapped_ports.clear();
+    s->mapping_failed = false;
+    s->mapping_since = std::chrono::steady_clock::now();
+    s->mapping_enabled = name.empty();
     if (name.empty()) {
         p.set_str(lt::settings_pack::listen_interfaces, "0.0.0.0:" + port + ",[::]:" + port);
         p.set_str(lt::settings_pack::outgoing_interfaces, "");

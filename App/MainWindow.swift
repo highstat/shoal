@@ -1,8 +1,19 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+@MainActor @Observable
+final class MetricPreferences {
+    static let shared = MetricPreferences()
+    var exact = UserDefaults.standard.bool(forKey: "exactMetrics") {
+        didSet { UserDefaults.standard.set(exact, forKey: "exactMetrics") }
+    }
+}
+
 enum Format {
     static func bytes(_ n: Int64) -> String {
+        if MetricPreferences.shared.exact {
+            return String(localized: "\(n.formatted()) bytes")
+        }
         let f = ByteCountFormatter()
         f.countStyle = .file
         f.allowsNonnumericFormatting = false
@@ -494,7 +505,7 @@ struct TransferRow: View {
             KindTile(kind: transfer.kind, tone: attention ? .red : (transfer.isOnTheMove ? ShoalPalette.ink : ShoalPalette.muted))
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(s.name).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                    Text(transfer.displayName).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if s.downloadRate > 0 && !s.isDone {
                         Text("↓ \(Format.rate(s.downloadRate))")
@@ -526,7 +537,7 @@ struct TransferRow: View {
             .disabled(action == .refresh && refreshRequested)
             .help(actionHelp)
             .accessibilityIdentifier("primary-" + transfer.id)
-            .accessibilityLabel(Text(displayedTitle) + Text(", ") + Text(s.name))
+            .accessibilityLabel(Text(displayedTitle) + Text(", ") + Text(transfer.displayName))
         }
         .padding(.vertical, 6)
         .tag(transfer.id)
@@ -545,7 +556,7 @@ struct TransferRow: View {
             Divider()
             Button("Remove…", role: .destructive) { confirmRemove = true }
         }
-        .confirmationDialog("Remove “\(s.name)”?", isPresented: $confirmRemove) {
+        .confirmationDialog("Remove “\(transfer.displayName)”?", isPresented: $confirmRemove) {
             Button("Remove from List") { store.remove(transfer, deleteFiles: false) }
             Button("Remove and Delete Files", role: .destructive) { store.remove(transfer, deleteFiles: true) }
         } message: {
@@ -553,7 +564,7 @@ struct TransferRow: View {
         }
     }
 
-    private var attention: Bool { transfer.snap.trust == .blocked || !transfer.snap.error.isEmpty || virusWarning != nil }
+    private var attention: Bool { transfer.snap.trust == .blocked || transfer.snap.diskIssue != 0 || !transfer.snap.error.isEmpty || virusWarning != nil }
     /// A file in this transfer that several antivirus engines flag.
     private var virusWarning: (file: String, verdict: VTVerdict)? {
         let root = URL(fileURLWithPath: transfer.snap.savePath).appendingPathComponent(transfer.snap.name)
@@ -585,7 +596,7 @@ struct TransferRow: View {
     }
     private var action: Action {
         if transfer.snap.trust == .blocked || virusWarning != nil { return .review }
-        if transfer.snap.storageMissing { return transfer.files.isEmpty ? .retry : .locate }
+        if transfer.snap.storageMissing || transfer.snap.diskIssue == Int(SHOAL_DISK_MISSING_FILES) { return transfer.files.isEmpty ? .retry : .locate }
         if !transfer.snap.error.isEmpty { return .retry }
         if transfer.canWatch { return .watch }
         if transfer.snap.isDone { return .reveal }

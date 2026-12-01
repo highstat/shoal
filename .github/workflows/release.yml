@@ -24,7 +24,7 @@ jobs:
           path: |
             build/deps
             build/vendor
-          key: deps-${{ hashFiles('scripts/build-deps.sh', 'scripts/fetch-vlckit.sh') }}
+          key: deps-${{ hashFiles('scripts/build-deps.sh', 'scripts/libtorrent-tcp-first.patch', 'scripts/fetch-vlckit.sh') }}
       - name: Build the disk image
         run: ./scripts/make-dmg.sh
       - name: Publish the release

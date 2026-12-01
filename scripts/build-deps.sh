@@ -14,7 +14,10 @@ MIN_MACOS=14.0
 ROOT="$PWD/build/deps"
 SRC="$PWD/build/deps-src"
 STAMP="$ROOT/.stamp"
-WANT="openssl-$OPENSSL_VERSION libtorrent-$LIBTORRENT_VERSION macos-$MIN_MACOS"
+# Local libtorrent change: try TCP first, fall back to uTP for peers that refuse TCP.
+PATCH="$PWD/scripts/libtorrent-tcp-first.patch"
+PATCH_SHA="$(shasum -a 256 "$PATCH" | cut -c1-12)"
+WANT="openssl-$OPENSSL_VERSION libtorrent-$LIBTORRENT_VERSION+tcp-first-$PATCH_SHA macos-$MIN_MACOS"
 if [[ -f "$STAMP" && "$(cat "$STAMP")" == "$WANT" ]]; then
   echo "build/deps is up to date ($WANT)"
   exit 0
@@ -63,6 +66,7 @@ done
 echo "==> libtorrent $LIBTORRENT_VERSION (arm64 + x86_64)"
 mkdir -p "$SRC/libtorrent"
 tar -xzf "$SRC/libtorrent.tar.gz" -C "$SRC/libtorrent" --strip-components 1
+patch -d "$SRC/libtorrent" -p1 --forward --silent < "$PATCH"
 cmake -S "$SRC/libtorrent" -B "$SRC/libtorrent-build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \

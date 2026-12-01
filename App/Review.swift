@@ -236,7 +236,7 @@ struct ExistingFilesSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Use Existing Files…").font(.title2.bold())
-            Text(transfer.snap.name).font(.headline)
+            Text(transfer.displayName).font(.headline)
             Text("Choose the folder containing this download. Matching pieces are kept. Missing or damaged pieces will be downloaded there.")
             Button("Choose Folder…") {
                 let panel = NSOpenPanel()

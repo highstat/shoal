@@ -1,10 +1,15 @@
 import SwiftUI
 
 enum TransferIssue {
+    case missingFiles, full, permission, fileLimit
     case destination, engine(String), paused, queued, metadata, checking, noFiles, peers, limited, waiting
 
     var title: String {
         switch self {
+        case .missingFiles: String(localized: "Downloaded files are missing")
+        case .full: String(localized: "Download disk is full")
+        case .permission: String(localized: "Cannot write to the download folder")
+        case .fileLimit: String(localized: "Too many files open")
         case .destination: String(localized: "Download folder unavailable")
         case .engine(let message): message
         case .paused: String(localized: "Paused")
@@ -20,6 +25,10 @@ enum TransferIssue {
 
     var nextStep: String? {
         switch self {
+        case .missingFiles: String(localized: "Locate the files, or retry to download the missing pieces.")
+        case .full: String(localized: "Free up space on the download disk, then retry.")
+        case .permission: String(localized: "Check folder permissions or choose a writable location.")
+        case .fileLimit: String(localized: "Choose the Halo profile in Speed settings and retry.")
         case .destination: String(localized: "Reconnect the disk or locate the files on another volume.")
         case .engine: String(localized: "Check that the download folder is writable and has enough space, then retry.")
         case .paused, .checking: nil
@@ -49,12 +58,15 @@ struct TransferIssueView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             switch issue {
-            case .destination:
+            case .destination, .missingFiles, .permission:
                 HStack {
                     if !transfer.files.isEmpty { Button("Locate Files…", action: locate) }
                     Button("Retry") { store.engine.resume(transfer.id) }
                 }
-            case .engine:
+            case .fileLimit:
+                Button("Open Speed Settings") { openSettings(.general) }
+                Button("Retry") { store.engine.resume(transfer.id) }
+            case .engine, .full:
                 Button("Retry") { store.engine.resume(transfer.id) }
             case .paused:
                 Button("Resume") { store.togglePause(transfer) }

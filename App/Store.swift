@@ -57,6 +57,15 @@ enum SidebarItem: Hashable {
 @MainActor @Observable
 final class Transfer: Identifiable {
     let id: String
+    var alias: String
+    var displayName: String { alias.isEmpty ? snap.name : alias }
+
+    func rename(_ value: String) {
+        alias = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = "transferName." + id
+        if alias.isEmpty { UserDefaults.standard.removeObject(forKey: key) }
+        else { UserDefaults.standard.set(alias, forKey: key) }
+    }
     var snap: TransferSnapshot
     var kind: Kind?
     var files: [FileSnapshot] = []
@@ -77,6 +86,13 @@ final class Transfer: Identifiable {
     }
     var issue: TransferIssue? {
         if snap.trust == .blocked { return nil }
+        switch snap.diskIssue {
+        case Int(SHOAL_DISK_MISSING_FILES): return .missingFiles
+        case Int(SHOAL_DISK_FULL): return .full
+        case Int(SHOAL_DISK_PERMISSION): return .permission
+        case Int(SHOAL_DISK_FILES_LIMIT): return .fileLimit
+        default: break
+        }
         if snap.storageMissing { return .destination }
         if !snap.error.isEmpty { return .engine(snap.error) }
         if snap.isDone { return nil }
@@ -104,6 +120,7 @@ final class Transfer: Identifiable {
 
     init(_ snap: TransferSnapshot) {
         id = snap.id
+        alias = UserDefaults.standard.string(forKey: "transferName." + snap.id) ?? ""
         self.snap = snap
     }
 
@@ -145,7 +162,23 @@ final class Store {
     @ObservationIgnored private var index: [String: Transfer] = [:]
     @ObservationIgnored let engine: Engine
 
+    private(set) var mappedPort = 0
+
+    /// The running Shoal app that holds the session lock, if the holder is one.
+    private static func lockOwner() -> NSRunningApplication? {
+        let lock = stateDirectory.appendingPathComponent("session.lock")
+        guard let text = try? String(contentsOf: lock, encoding: .utf8),
+              let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              pid != getpid(),
+              let app = NSRunningApplication(processIdentifier: pid),
+              app.bundleIdentifier == Bundle.main.bundleIdentifier else { return nil }
+        return app
+    }
+
     static var stateDirectory: URL {
+        if let path = ProcessInfo.processInfo.environment["SHOAL_STATE_DIRECTORY"], path.hasPrefix("/") {
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Shoal", isDirectory: true)
     }
 
@@ -155,10 +188,22 @@ final class Store {
         downloadFolder = saved.map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
         let port = defaults.integer(forKey: "listenPort")
-        engine = Engine(stateDirectory: Self.stateDirectory, port: port > 0 ? port : 51413)
+        engine = Engine(stateDirectory: Self.stateDirectory, port: (1...65535).contains(port) ? port : 51413,
+                        profile: defaults.object(forKey: "performanceProfile") as? Int ?? 1)
+        if let message = engine.startupMessage {
+            // Another Shoal window owns this data folder: bring it forward instead of opening a dead copy.
+            if engine.startupError == EBUSY, let owner = Self.lockOwner() {
+                owner.activate()
+                DispatchQueue.main.async { NSApp.terminate(nil) }
+                return
+            }
+            alert = message
+            return
+        }
         Rules.shared.attach(engine)
-        engine.start { snaps, completed in
+        engine.start { snaps, completed, mappedPort in
             Task { @MainActor in
+                Store.shared.mappedPort = mappedPort
                 Store.shared.apply(snaps)
                 for snap in completed {
                     DownloadNotifications.shared.finished(snap)
@@ -194,7 +239,7 @@ final class Store {
             }
         }
         let removed = index.keys.filter { !seen.contains($0) }
-        for id in removed { index[id] = nil }
+        for id in removed { index[id]?.rename(""); index[id] = nil }
         order.sort { a, b in
             if a.snap.isDone != b.snap.isDone { return !a.snap.isDone }
             return a.snap.addedTime > b.snap.addedTime
@@ -271,7 +316,7 @@ final class Store {
             case .finished: pass = t.snap.isDone
             case .kind(let k): pass = t.kind == k
             }
-            return pass && (q.isEmpty || t.snap.name.lowercased().contains(q))
+            return pass && (q.isEmpty || t.displayName.lowercased().contains(q) || t.snap.name.lowercased().contains(q))
         }
     }
 

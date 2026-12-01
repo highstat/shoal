@@ -24,6 +24,8 @@ private struct TransferDetail: View {
     @State private var confirmRemove = false
     @State private var confirmOverride = false
     @State private var reusing = false
+    @State private var editingName = false
+    @State private var newName = ""
 
     var body: some View {
         let s = transfer.snap
@@ -34,8 +36,12 @@ private struct TransferDetail: View {
                 HStack(alignment: .top, spacing: 12) {
                     KindTile(kind: transfer.kind, tone: transfer.isOnTheMove ? ShoalPalette.ink : ShoalPalette.muted, size: 40)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(s.name).font(.title3.weight(.semibold)).textSelection(.enabled)
+                        Text(transfer.displayName).font(.title3.weight(.semibold)).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
+                        if !transfer.alias.isEmpty {
+                            Text(s.name).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        }
+                        Button("Rename…") { newName = transfer.alias; editingName = true }.controlSize(.small)
                         HStack(spacing: 5) {
                             Text(kind.title)
                             Text("·")
@@ -196,8 +202,15 @@ private struct TransferDetail: View {
             .shoalAnimation(value: transfer.canWatch)
             .shoalAnimation(value: s.isDone)
         }
+        .alert("Transfer name", isPresented: $editingName) {
+            TextField(s.name, text: $newName)
+            Button("Save") { transfer.rename(newName) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Leave blank to use the original name.")
+        }
         .sheet(isPresented: $reusing) { ExistingFilesSheet(transfer: transfer) }
-        .confirmationDialog("Remove “\(s.name)”?", isPresented: $confirmRemove) {
+        .confirmationDialog("Remove “\(transfer.displayName)”?", isPresented: $confirmRemove) {
             Button("Remove from List") { store.remove(transfer, deleteFiles: false) }
             Button("Remove and Delete Files", role: .destructive) { store.remove(transfer, deleteFiles: true) }
         } message: {
