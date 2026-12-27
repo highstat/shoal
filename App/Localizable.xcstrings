@@ -1,0 +1,3064 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ free": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свободно %@"
+          }
+        }
+      }
+    },
+    "%@ left": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "осталось %@"
+          }
+        }
+      }
+    },
+    "%@ of %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ из %2$@"
+          }
+        }
+      }
+    },
+    "%lld added": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлено: %lld"
+          }
+        }
+      }
+    },
+    "%lld address ranges blocked": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировано диапазонов: %lld"
+          }
+        }
+      }
+    },
+    "%lld files · %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлов: %1$lld · %2$@"
+          }
+        }
+      }
+    },
+    "%lld items skipped. Shoal needs a readable .torrent file with a file list it can review.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропущено: %lld. Для импорта нужен файл .torrent с доступным для проверки списком файлов."
+          }
+        }
+      }
+    },
+    "%lld on the move": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В пути: %lld"
+          }
+        }
+      }
+    },
+    "%lld on the move · %lld blocked": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В пути: %1$lld · заблокировано: %2$lld"
+          }
+        }
+      }
+    },
+    "%lld on the move · all ready by %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В пути: %1$lld · всё будет готово к %2$@"
+          }
+        }
+      }
+    },
+    "%lld people (%lld with the whole thing)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Людей: %1$lld (с полной копией: %2$lld)"
+          }
+        }
+      }
+    },
+    "%lld people sharing it with you": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Раздают вам: %lld"
+          }
+        }
+      }
+    },
+    "%lld percent along the route": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пройдено %lld%% маршрута"
+          }
+        }
+      }
+    },
+    "%lld transfers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузок: %lld"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transfer"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transfers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld transfers added for verification": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлено на проверку: %lld"
+          }
+        }
+      }
+    },
+    "%lld%% downloaded": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачано %lld%%"
+          }
+        }
+      }
+    },
+    "A call is detected when an app is using the microphone. Downloads drop to 2 MB/s and sharing to 64 KB/s until it ends.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Созвон определяется по микрофону: пока им пользуется какое-то приложение, загрузка ограничена 2 МБ/с, а раздача 64 КБ/с."
+          }
+        }
+      }
+    },
+    "A file points outside its download location. Choose another folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Путь файла выходит за пределы папки загрузки. Выберите другую папку."
+          }
+        }
+      }
+    },
+    "A matching path is not a writable file. Choose another folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По этому пути нельзя записать файл. Выберите другую папку."
+          }
+        }
+      }
+    },
+    "A peer must provide the file list before the download can start.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для начала загрузки нужен список файлов от одного из пиров."
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить"
+          }
+        }
+      }
+    },
+    "Add Feed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить ленту"
+          }
+        }
+      }
+    },
+    "Add Magnet Link from Clipboard": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить magnet-ссылку из буфера"
+          }
+        }
+      }
+    },
+    "Add Subtitle File…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить файл субтитров…"
+          }
+        }
+      }
+    },
+    "Add Torrent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить торрент"
+          }
+        }
+      }
+    },
+    "Add Torrent…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить торрент…"
+          }
+        }
+      }
+    },
+    "Add a magnet link or a .torrent file (⌘O)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить magnet-ссылку или файл .torrent (⌘O)"
+          }
+        }
+      }
+    },
+    "Add a torrent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить торрент"
+          }
+        }
+      }
+    },
+    "Add method": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Способ добавления"
+          }
+        }
+      }
+    },
+    "Added": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлено"
+          }
+        }
+      }
+    },
+    "Added %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлено %@"
+          }
+        }
+      }
+    },
+    "Adding…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавление…"
+          }
+        }
+      }
+    },
+    "All Transfers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все загрузки"
+          }
+        }
+      }
+    },
+    "All ready by %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё будет готово к %@"
+          }
+        }
+      }
+    },
+    "Allow Shoal in System Settings → Notifications.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешите уведомления Shoal в разделе «Системные настройки» → «Уведомления»."
+          }
+        }
+      }
+    },
+    "Allowed, with a warning": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешено, с предупреждением"
+          }
+        }
+      }
+    },
+    "Apply Limits": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применить ограничения"
+          }
+        }
+      }
+    },
+    "Apps and systems": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Программы и системы"
+          }
+        }
+      }
+    },
+    "Audio track": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звуковая дорожка"
+          }
+        }
+      }
+    },
+    "Back 10 seconds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад на 10 секунд"
+          }
+        }
+      }
+    },
+    "Battery": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Батарея"
+          }
+        }
+      }
+    },
+    "Blocked": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировано"
+          }
+        }
+      }
+    },
+    "Blocked at contents check": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировано на проверке содержимого"
+          }
+        }
+      }
+    },
+    "Blocklist address (P2P or eMule DAT, may be .gz)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адрес блоклиста (P2P или eMule DAT, можно .gz)"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить"
+          }
+        }
+      }
+    },
+    "Cancel priority": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять приоритет"
+          }
+        }
+      }
+    },
+    "Categories": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Категории"
+          }
+        }
+      }
+    },
+    "Change…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить…"
+          }
+        }
+      }
+    },
+    "Check Now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить"
+          }
+        }
+      }
+    },
+    "Check that the download folder is writable and has enough space, then retry.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте свободное место и права на запись в папке загрузки, затем повторите попытку."
+          }
+        }
+      }
+    },
+    "Check the feed to preview its items.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте ленту, чтобы увидеть её записи."
+          }
+        }
+      }
+    },
+    "Checking local files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверяем файлы на диске"
+          }
+        }
+      }
+    },
+    "Choose .torrent File…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать файл .torrent…"
+          }
+        }
+      }
+    },
+    "Choose Another Player…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать другой плеер…"
+          }
+        }
+      }
+    },
+    "Choose Files…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать файлы…"
+          }
+        }
+      }
+    },
+    "Choose File…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать файл…"
+          }
+        }
+      }
+    },
+    "Choose Folder…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку…"
+          }
+        }
+      }
+    },
+    "Choose Transmission Folder…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку Transmission…"
+          }
+        }
+      }
+    },
+    "Choose a video player in Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите видеоплеер в настройках."
+          }
+        }
+      }
+    },
+    "Choose a writable folder on an available disk.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите доступную папку с правом записи."
+          }
+        }
+      }
+    },
+    "Choose files to download": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Какие файлы скачать"
+          }
+        }
+      }
+    },
+    "Choose the Transmission folder that contains its Torrents and Resume directories.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку Transmission, в которой находятся каталоги Torrents и Resume."
+          }
+        }
+      }
+    },
+    "Choose the folder containing this download. Matching pieces are kept. Missing or damaged pieces will be downloaded there.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку с этой загрузкой. Shoal проверит хеши и докачает в неё недостающие или повреждённые части."
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключено"
+          }
+        }
+      }
+    },
+    "Connected (%@)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключён (%@)"
+          }
+        }
+      }
+    },
+    "Connected to": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключено к"
+          }
+        }
+      }
+    },
+    "Connected, waiting for data": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соединение есть, ждём данные"
+          }
+        }
+      }
+    },
+    "Contents checked": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Содержимое проверено"
+          }
+        }
+      }
+    },
+    "Could not change the file priority.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось изменить приоритет файла."
+          }
+        }
+      }
+    },
+    "Couldn't move “%@” to %@: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось перенести «%1$@» в %2$@: %3$@"
+          }
+        }
+      }
+    },
+    "Couldn’t add the torrent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось добавить торрент"
+          }
+        }
+      }
+    },
+    "Default app": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложение по умолчанию"
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подробнее"
+          }
+        }
+      }
+    },
+    "Diagnostics": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диагностика"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        }
+      }
+    },
+    "Done. Magnet links and .torrent files now open in Shoal.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово. Magnet-ссылки и файлы .torrent теперь открываются в Shoal."
+          }
+        }
+      }
+    },
+    "Download": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачать"
+          }
+        }
+      }
+    },
+    "Download Anyway": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё равно скачать"
+          }
+        }
+      }
+    },
+    "Download Anyway…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё равно скачать…"
+          }
+        }
+      }
+    },
+    "Download Next": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачать следующим"
+          }
+        }
+      }
+    },
+    "Download complete": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка завершена"
+          }
+        }
+      }
+    },
+    "Download folder unavailable": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка загрузки недоступна"
+          }
+        }
+      }
+    },
+    "Download in order, so you can watch while it downloads": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Качать по порядку, чтобы смотреть во время загрузки"
+          }
+        }
+      }
+    },
+    "Download limit, KB/s (0 = none)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ограничение загрузки, КБ/с (0 — без ограничения)"
+          }
+        }
+      }
+    },
+    "Download only through a VPN": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Качать только через VPN"
+          }
+        }
+      }
+    },
+    "Download progress": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ход загрузки"
+          }
+        }
+      }
+    },
+    "Download “%@” anyway?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё равно скачать «%@»?"
+          }
+        }
+      }
+    },
+    "Downloaded": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачано"
+          }
+        }
+      }
+    },
+    "Downloading": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загружаются"
+          }
+        }
+      }
+    },
+    "Downloading next": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачивается следующим"
+          }
+        }
+      }
+    },
+    "Downloads": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузки"
+          }
+        }
+      }
+    },
+    "Downloads %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Качает %@"
+          }
+        }
+      }
+    },
+    "Drop a .torrent file here or paste a magnet link with ⌘V.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перетащите сюда файл .torrent или вставьте magnet-ссылку с помощью ⌘V."
+          }
+        }
+      }
+    },
+    "Drop a .torrent file here, paste a magnet link with ⌘V, or click a magnet link in your browser. Shoal looks inside every torrent before downloading anything.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перетащите сюда файл .torrent, вставьте magnet-ссылку через ⌘V или нажмите на magnet-ссылку в браузере. Shoal заглядывает в каждый торрент, прежде чем что-то скачать."
+          }
+        }
+      }
+    },
+    "Enabled": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включена"
+          }
+        }
+      }
+    },
+    "Enter an http or https feed address.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите адрес ленты, начинающийся с http или https."
+          }
+        }
+      }
+    },
+    "Estimated playback buffer: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "До заполнения буфера примерно %@"
+          }
+        }
+      }
+    },
+    "Everything received": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё получено"
+          }
+        }
+      }
+    },
+    "Failed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось"
+          }
+        }
+      }
+    },
+    "Feed address (RSS or Atom)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адрес ленты (RSS или Atom)"
+          }
+        }
+      }
+    },
+    "Feeds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписки"
+          }
+        }
+      }
+    },
+    "Feeds…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписки…"
+          }
+        }
+      }
+    },
+    "Files · %lld of %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы · %1$lld из %2$lld"
+          }
+        }
+      }
+    },
+    "Films": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильмы"
+          }
+        }
+      }
+    },
+    "Filter": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильтр"
+          }
+        }
+      }
+    },
+    "Filter: words to match, -word to exclude": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильтр: нужные слова, -слово чтобы исключить"
+          }
+        }
+      }
+    },
+    "Finished": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        }
+      }
+    },
+    "Finished at %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово в %@"
+          }
+        }
+      }
+    },
+    "Finished · %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово · %lld"
+          }
+        }
+      }
+    },
+    "Finished · still sharing with others": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово · раздаётся другим"
+          }
+        }
+      }
+    },
+    "Folders": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папки"
+          }
+        }
+      }
+    },
+    "Forward 10 seconds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вперёд на 10 секунд"
+          }
+        }
+      }
+    },
+    "Full Screen": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Во весь экран"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Основные"
+          }
+        }
+      }
+    },
+    "Getting the file list from other people…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Получаем список файлов от других людей…"
+          }
+        }
+      }
+    },
+    "Given back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отдано"
+          }
+        }
+      }
+    },
+    "Global download limit reached": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Достигнут общий лимит скорости"
+          }
+        }
+      }
+    },
+    "Hidden": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыто"
+          }
+        }
+      }
+    },
+    "Hides BitTorrent traffic from networks that slow it down. You may connect to fewer people.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прячет трафик BitTorrent от сетей, которые его замедляют. Пиров может стать меньше."
+          }
+        }
+      }
+    },
+    "Holds a Windows shortcut (“%@”) that could run a program. Nothing was downloaded.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Внутри ярлык Windows («%@»), который может запустить программу. Ничего не скачано."
+          }
+        }
+      }
+    },
+    "Holds “%@”, a program in a torrent that looks like a video. Nothing was downloaded.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Внутри «%@» — программа в торренте, который выглядит как видео. Ничего не скачано."
+          }
+        }
+      }
+    },
+    "IP blocklist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блоклист IP"
+          }
+        }
+      }
+    },
+    "Import": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импорт"
+          }
+        }
+      }
+    },
+    "Import Selected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать выбранное"
+          }
+        }
+      }
+    },
+    "Import from Transmission": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импорт из Transmission"
+          }
+        }
+      }
+    },
+    "Import from Transmission…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импорт из Transmission…"
+          }
+        }
+      }
+    },
+    "In use": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используется"
+          }
+        }
+      }
+    },
+    "Inspector": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инспектор"
+          }
+        }
+      }
+    },
+    "Keeps sharing until you remove it": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Раздаётся, пока вы не удалите"
+          }
+        }
+      }
+    },
+    "Library": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Библиотека"
+          }
+        }
+      }
+    },
+    "Lines": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Линии"
+          }
+        }
+      }
+    },
+    "Listening port": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Порт"
+          }
+        }
+      }
+    },
+    "Locate Files…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти файлы…"
+          }
+        }
+      }
+    },
+    "Locate the downloaded files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите папку со скачанными файлами"
+          }
+        }
+      }
+    },
+    "Locate…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти…"
+          }
+        }
+      }
+    },
+    "Looking for downloads…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск загрузок…"
+          }
+        }
+      }
+    },
+    "Looking for people sharing it": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ищем тех, кто раздаёт"
+          }
+        }
+      }
+    },
+    "Matching files will be checked by hash. Missing or damaged pieces will be downloaded.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shoal сверит хеши найденных файлов и докачает недостающие или повреждённые части."
+          }
+        }
+      }
+    },
+    "Metered": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимитная"
+          }
+        }
+      }
+    },
+    "Microphone": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Микрофон"
+          }
+        }
+      }
+    },
+    "Move this transfer to the front so it gets the next available slot.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместите загрузку в начало очереди, чтобы она заняла следующее свободное место."
+          }
+        }
+      }
+    },
+    "Move to Front": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В начало очереди"
+          }
+        }
+      }
+    },
+    "Moves what finishes in your download folder: films, series into a folder per show and season, music, and apps. Shoal keeps sharing from the new place. Downloads saved to a folder you picked stay where they are.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переносит то, что докачалось в папку загрузок: фильмы, сериалы по папкам шоу и сезонов, музыку и программы. Раздача продолжается с нового места. Загрузки в выбранную вручную папку остаются на месте."
+          }
+        }
+      }
+    },
+    "Music": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Музыка"
+          }
+        }
+      }
+    },
+    "Named like a video, but there is no video inside. Nothing was downloaded.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назван как видео, но видео внутри нет. Ничего не скачано."
+          }
+        }
+      }
+    },
+    "Names match, no disguised programs": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Названия совпадают, замаскированных программ нет"
+          }
+        }
+      }
+    },
+    "Network": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеть"
+          }
+        }
+      }
+    },
+    "New items that match a feed's filter download automatically and still pass the contents check. Items already in a feed are skipped.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новые записи, подходящие под фильтр, качаются сами и тоже проходят проверку содержимого. То, что уже было в ленте, пропускается."
+          }
+        }
+      }
+    },
+    "Next station": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следующая станция"
+          }
+        }
+      }
+    },
+    "No address ranges found. Use a P2P or eMule DAT list.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диапазоны адресов не найдены. Нужен список в формате P2P или eMule DAT."
+          }
+        }
+      }
+    },
+    "No app on this Mac opens .%@ files. Install a player such as IINA or VLC, or choose one in Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом Mac нет программы для файлов .%@. Установите плеер, например IINA или VLC, или выберите его в настройках."
+          }
+        }
+      }
+    },
+    "No audio tracks": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет звуковых дорожек"
+          }
+        }
+      }
+    },
+    "No connected peers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подключения к участникам раздачи"
+          }
+        }
+      }
+    },
+    "No feeds yet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписок пока нет."
+          }
+        }
+      }
+    },
+    "No files selected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы не выбраны"
+          }
+        }
+      }
+    },
+    "No importable torrents": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет раздач для импорта"
+          }
+        }
+      }
+    },
+    "No matching files in this folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этой папке нет подходящих файлов."
+          }
+        }
+      }
+    },
+    "No transfers yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузок пока нет"
+          }
+        }
+      }
+    },
+    "Not connected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не подключён"
+          }
+        }
+      }
+    },
+    "Not in use": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не используется"
+          }
+        }
+      }
+    },
+    "Not reached": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не доехали"
+          }
+        }
+      }
+    },
+    "Nothing downloading": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего не загружается"
+          }
+        }
+      }
+    },
+    "Nothing selected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего не выбрано"
+          }
+        }
+      }
+    },
+    "Notifications": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уведомления"
+          }
+        }
+      }
+    },
+    "Notify when a download finishes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщать о завершении загрузки"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ОК"
+          }
+        }
+      }
+    },
+    "On the move": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загружаются"
+          }
+        }
+      }
+    },
+    "On the move · %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В пути · %lld"
+          }
+        }
+      }
+    },
+    "Open": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Open Magnet Links and .torrent Files with Shoal": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открывать magnet-ссылки и файлы .torrent в Shoal"
+          }
+        }
+      }
+    },
+    "Open Shoal": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть Shoal"
+          }
+        }
+      }
+    },
+    "Open Speed Settings": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки скорости"
+          }
+        }
+      }
+    },
+    "Options": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Параметры"
+          }
+        }
+      }
+    },
+    "Other": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое"
+          }
+        }
+      }
+    },
+    "Paste a magnet link or choose a .torrent file. Shoal checks what’s inside before it downloads anything.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте magnet-ссылку или выберите файл .torrent. Shoal проверит, что внутри, прежде чем что-то скачать."
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза"
+          }
+        }
+      }
+    },
+    "Pause All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приостановить все"
+          }
+        }
+      }
+    },
+    "Pause Everything": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приостановить всё"
+          }
+        }
+      }
+    },
+    "Pause all transfers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приостановить все загрузки"
+          }
+        }
+      }
+    },
+    "Pause on a phone hotspot or in Low Data Mode": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза при раздаче с телефона или в режиме экономии трафика"
+          }
+        }
+      }
+    },
+    "Pause on battery power": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза при работе от батареи"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза"
+          }
+        }
+      }
+    },
+    "Paused on a phone hotspot or in Low Data Mode.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза: раздача с телефона или режим экономии трафика."
+          }
+        }
+      }
+    },
+    "Paused while on battery power.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза: Mac работает от батареи."
+          }
+        }
+      }
+    },
+    "Paused: the VPN is off. Shoal only downloads through a VPN.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза: VPN выключен. Shoal качает только через VPN."
+          }
+        }
+      }
+    },
+    "Peers are connected but have not sent data yet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пиры подключились, но пока не передали данные."
+          }
+        }
+      }
+    },
+    "Peers from listed address ranges are never connected.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "К пирам из этих диапазонов адресов Shoal не подключается."
+          }
+        }
+      }
+    },
+    "Play": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Воспроизвести"
+          }
+        }
+      }
+    },
+    "Playback": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Воспроизведение"
+          }
+        }
+      }
+    },
+    "Playback position": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позиция воспроизведения"
+          }
+        }
+      }
+    },
+    "Playback unavailable": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось воспроизвести видео"
+          }
+        }
+      }
+    },
+    "Power": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Питание"
+          }
+        }
+      }
+    },
+    "Power adapter": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "От сети"
+          }
+        }
+      }
+    },
+    "Prepare for Playback": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подготовить к просмотру"
+          }
+        }
+      }
+    },
+    "Preparing files…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подготавливаем файлы…"
+          }
+        }
+      }
+    },
+    "Preparing video for playback": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подготавливаем видео к просмотру"
+          }
+        }
+      }
+    },
+    "Preview based on the file list. File contents have not been checked.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предпросмотр построен по списку файлов. Их содержимое ещё не проверено."
+          }
+        }
+      }
+    },
+    "Privacy": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приватность"
+          }
+        }
+      }
+    },
+    "Privacy Settings…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки приватности…"
+          }
+        }
+      }
+    },
+    "Quit Shoal": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить Shoal"
+          }
+        }
+      }
+    },
+    "RSS feeds that download new episodes automatically": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RSS-ленты, из которых новые серии качаются сами"
+          }
+        }
+      }
+    },
+    "Raise the download limit in Settings or wait for bandwidth to free up.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повысьте ограничение скорости в настройках или дождитесь, когда освободится канал."
+          }
+        }
+      }
+    },
+    "Ready": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        }
+      }
+    },
+    "Ready to watch": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Можно смотреть"
+          }
+        }
+      }
+    },
+    "Reconnect the disk or locate the files on another volume.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите диск или укажите папку с файлами на другом томе."
+          }
+        }
+      }
+    },
+    "Refresh Peers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить список пиров"
+          }
+        }
+      }
+    },
+    "Refresh Requested": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрос отправлен"
+          }
+        }
+      }
+    },
+    "Regular": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обычная"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить"
+          }
+        }
+      }
+    },
+    "Remove and Delete Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить вместе с файлами"
+          }
+        }
+      }
+    },
+    "Remove from List": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать из списка"
+          }
+        }
+      }
+    },
+    "Remove “%@”?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить «%@»?"
+          }
+        }
+      }
+    },
+    "Remove…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить…"
+          }
+        }
+      }
+    },
+    "Removing from the list keeps the downloaded files.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если убрать из списка, скачанные файлы останутся."
+          }
+        }
+      }
+    },
+    "Require encrypted connections": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только шифрованные соединения"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возобновить"
+          }
+        }
+      }
+    },
+    "Resume All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возобновить все"
+          }
+        }
+      }
+    },
+    "Resume Anyway": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё равно продолжить"
+          }
+        }
+      }
+    },
+    "Resume Everything": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возобновить всё"
+          }
+        }
+      }
+    },
+    "Resume all transfers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возобновить все загрузки"
+          }
+        }
+      }
+    },
+    "Retry": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить"
+          }
+        }
+      }
+    },
+    "Review": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разобрать"
+          }
+        }
+      }
+    },
+    "Right now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейчас"
+          }
+        }
+      }
+    },
+    "Route": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маршрут"
+          }
+        }
+      }
+    },
+    "Rules": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правила"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить"
+          }
+        }
+      }
+    },
+    "Save to": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранять в"
+          }
+        }
+      }
+    },
+    "Search transfers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск по загрузкам"
+          }
+        }
+      }
+    },
+    "Select a transfer to see its route, files and speed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите загрузку, чтобы увидеть маршрут, файлы и скорость."
+          }
+        }
+      }
+    },
+    "Select at least one file below.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите хотя бы один файл ниже."
+          }
+        }
+      }
+    },
+    "Select completed downloads. Shoal verifies the local files and leaves each imported transfer paused.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите завершённые загрузки. Shoal проверит файлы на диске и оставит раздачи на паузе."
+          }
+        }
+      }
+    },
+    "Select fewer files or choose another disk.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снимите часть галочек или выберите другой диск."
+          }
+        }
+      }
+    },
+    "Selected %@ · %@ free": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрано %1$@ · свободно %2$@"
+          }
+        }
+      }
+    },
+    "Series": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сериалы"
+          }
+        }
+      }
+    },
+    "Sharing": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Раздаются"
+          }
+        }
+      }
+    },
+    "Sharing it overall": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всего раздают"
+          }
+        }
+      }
+    },
+    "Shoal": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shoal"
+          }
+        }
+      }
+    },
+    "Shoal (plays MKV, AVI and more)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shoal (MKV, AVI и другие)"
+          }
+        }
+      }
+    },
+    "Shoal found something that often means malware. Only continue if you trust where this torrent came from.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shoal нашёл признаки, которые часто означают вредоносную программу. Продолжайте, только если доверяете источнику торрента."
+          }
+        }
+      }
+    },
+    "Shoal sends all traffic through the VPN and pauses the moment it disconnects, so your address never shows outside it. Router port mapping and local peer discovery are off while this is on.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Весь трафик идёт через VPN, а при его отключении загрузки сразу встают на паузу, так что ваш адрес не светится. Проброс портов на роутере и поиск пиров в локальной сети в этом режиме выключены."
+          }
+        }
+      }
+    },
+    "Show in Finder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать в Finder"
+          }
+        }
+      }
+    },
+    "Show or hide details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать или скрыть подробности"
+          }
+        }
+      }
+    },
+    "Showing the first 5,000 files.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показаны первые 5000 файлов."
+          }
+        }
+      }
+    },
+    "Shown": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показано"
+          }
+        }
+      }
+    },
+    "Sidebar": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Боковая панель"
+          }
+        }
+      }
+    },
+    "Slow down during calls": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Замедлять во время созвонов"
+          }
+        }
+      }
+    },
+    "Slowed down while the microphone is in use.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Замедлено, пока используется микрофон."
+          }
+        }
+      }
+    },
+    "Something looked wrong, stopped here": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что-то не так, остановлено здесь"
+          }
+        }
+      }
+    },
+    "Sort finished downloads": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировать готовые загрузки"
+          }
+        }
+      }
+    },
+    "Sorting": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировка"
+          }
+        }
+      }
+    },
+    "Speed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скорость"
+          }
+        }
+      }
+    },
+    "Stopped at the contents check": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановлено на проверке содержимого"
+          }
+        }
+      }
+    },
+    "Stopped at the contents check · %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановлены на проверке · %lld"
+          }
+        }
+      }
+    },
+    "Subtitles": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Субтитры"
+          }
+        }
+      }
+    },
+    "System default": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системный по умолчанию"
+          }
+        }
+      }
+    },
+    "Takes effect the next time Shoal starts.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вступит в силу при следующем запуске Shoal."
+          }
+        }
+      }
+    },
+    "The apparent video is inside the archive “%@”.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предполагаемое видео находится в архиве «%@»."
+          }
+        }
+      }
+    },
+    "The feed answered %lld.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лента ответила кодом %lld."
+          }
+        }
+      }
+    },
+    "The feed is too large.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лента слишком большая."
+          }
+        }
+      }
+    },
+    "The file may be incomplete or damaged.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл может быть недокачан или повреждён."
+          }
+        }
+      }
+    },
+    "The list couldn't be unpacked.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось распаковать список."
+          }
+        }
+      }
+    },
+    "The list is too large.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список слишком большой."
+          }
+        }
+      }
+    },
+    "The metadata is too large to preview.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Метаданные слишком велики для предпросмотра."
+          }
+        }
+      }
+    },
+    "The saved blocklist couldn't be read.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать сохранённый блоклист."
+          }
+        }
+      }
+    },
+    "The selected folder does not contain all files at their original sizes.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В выбранной папке отсутствуют некоторые файлы или их размер отличается от исходного."
+          }
+        }
+      }
+    },
+    "The server answered %lld.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер ответил кодом %lld."
+          }
+        }
+      }
+    },
+    "The torrent contains a symbolic link or an unsafe path.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торрент содержит символическую ссылку или небезопасный путь."
+          }
+        }
+      }
+    },
+    "The torrent is named like a video, but no video appears in its file list.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название похоже на фильм, но видеофайлов в раздаче нет."
+          }
+        }
+      }
+    },
+    "The torrent metadata is invalid.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некорректные метаданные торрента."
+          }
+        }
+      }
+    },
+    "The video could not be opened.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть видео."
+          }
+        }
+      }
+    },
+    "The video is packed in an archive (“%@”). This is a common trick; check it before opening.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видео упаковано в архив («%@»). Это частая уловка: проверьте файл, прежде чем открывать."
+          }
+        }
+      }
+    },
+    "This address isn't an RSS or Atom feed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По этому адресу нет ленты RSS или Atom."
+          }
+        }
+      }
+    },
+    "This feed is already added.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта лента уже добавлена."
+          }
+        }
+      }
+    },
+    "This torrent layout is not supported.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта структура торрента не поддерживается."
+          }
+        }
+      }
+    },
+    "This video can't be played": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это видео не воспроизводится"
+          }
+        }
+      }
+    },
+    "Torrent preview unavailable": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предпросмотр торрента недоступен"
+          }
+        }
+      }
+    },
+    "Transfers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузки"
+          }
+        }
+      }
+    },
+    "Try refreshing peers. A transfer can only start when a peer is available.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновите список пиров. Для загрузки нужен хотя бы один доступный пир."
+          }
+        }
+      }
+    },
+    "Upload limit, KB/s (0 = none)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ограничение отдачи, КБ/с (0 — без ограничения)"
+          }
+        }
+      }
+    },
+    "Use Existing Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подхватить файлы"
+          }
+        }
+      }
+    },
+    "Use Existing Files…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подхватить файлы…"
+          }
+        }
+      }
+    },
+    "Use an http or https address.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нужен адрес с http или https."
+          }
+        }
+      }
+    },
+    "VPN": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN"
+          }
+        }
+      }
+    },
+    "Verify Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить файлы"
+          }
+        }
+      }
+    },
+    "Video": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видео"
+          }
+        }
+      }
+    },
+    "Video player": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видеоплеер"
+          }
+        }
+      }
+    },
+    "Waiting for readable video data": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидание данных для воспроизведения"
+          }
+        }
+      }
+    },
+    "Waiting for the file list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ждём список файлов"
+          }
+        }
+      }
+    },
+    "Waiting in queue": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В очереди"
+          }
+        }
+      }
+    },
+    "Watch": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смотреть"
+          }
+        }
+      }
+    },
+    "checked %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "проверено %@"
+          }
+        }
+      }
+    },
+    "every new item": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "все новые записи"
+          }
+        }
+      }
+    },
+    "looking for people sharing it": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ищем тех, кто раздаёт"
+          }
+        }
+      }
+    },
+    "moved to %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "перенесено в %@"
+          }
+        }
+      }
+    },
+    "next: Ready": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "следующая: Готово"
+          }
+        }
+      }
+    },
+    "paused": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "на паузе"
+          }
+        }
+      }
+    },
+    "see why": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "почему"
+          }
+        }
+      }
+    },
+    "to Ready": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "до готовности"
+          }
+        }
+      }
+    },
+    "waiting": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ожидание"
+          }
+        }
+      }
+    },
+    "you can play it now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "уже можно смотреть"
+          }
+        }
+      }
+    },
+    "“%@” is a Windows shortcut that may run a program.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» — ярлык Windows, который может запустить программу."
+          }
+        }
+      }
+    },
+    "“%@” is a program in a torrent that looks like media.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» — программа в раздаче, похожей на медиа."
+          }
+        }
+      }
+    },
+    "“%@” is no longer in the download folder. Use Locate Files… in Details to point Shoal at it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файла «%@» больше нет в папке загрузки. Откройте «Подробнее» и нажмите «Найти файлы…», чтобы указать Shoal, где он."
+          }
+        }
+      }
+    },
+    "“%@” looks like media but has a program extension.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя «%@» похоже на медиафайл, но расширение указывает на программу."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
