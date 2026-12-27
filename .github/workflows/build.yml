@@ -1,0 +1,33 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: brew install libtorrent-rasterbar xcodegen pkg-config
+      - name: Build the app and the CLI
+        run: |
+          make build
+          make cli
+      - name: Engine smoke test (contents check)
+        run: |
+          python3 - <<'PY'
+          import os
+          def b(x):
+              if isinstance(x, int): return b"i%de" % x
+              if isinstance(x, str): x = x.encode()
+              if isinstance(x, bytes): return b"%d:" % len(x) + x
+              if isinstance(x, list): return b"l" + b"".join(b(i) for i in x) + b"e"
+              return b"d" + b"".join(b(k) + b(v) for k, v in sorted(x.items())) + b"e"
+          info = {"name": "Movie.2026.1080p.WEB", "piece length": 16384, "pieces": os.urandom(20 * 19),
+                  "files": [{"length": 300000, "path": ["movie.mp4.exe"]}]}
+          open("build/fake.torrent", "wb").write(b({"announce": "udp://127.0.0.1:1/announce", "info": info}))
+          PY
+          build/dd/Build/Products/Debug/shoal-cli build/fake.torrent --dir build/ci --state build/ci-state --seconds 5 --cleanup | tee build/ci.log
+          grep -q "BLOCKED: disguisedProgram" build/ci.log
