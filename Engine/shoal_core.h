@@ -85,6 +85,8 @@ enum { SHOAL_DISK_OK, SHOAL_DISK_UNAVAILABLE, SHOAL_DISK_MISSING_FILES, SHOAL_DI
 // profile: 0 = Halo (light), 1 = Orbit, 2 = Nova. loopback keeps all traffic on 127.0.0.1 (tests).
 // Returns NULL with errno set; EBUSY means another process holds state_dir.
 shoal_session *shoal_session_open(const char *state_dir, int port, const char *agent, int profile, bool loopback);
+// Start offline until the app has installed its network rules and resumed the session.
+shoal_session *shoal_session_suspended(const char *state_dir, int port, const char *agent, int profile);
 void shoal_set_profile(shoal_session *s, int profile);
 int shoal_mapped_port(shoal_session *s);
 // True when the bundled libtorrent tries TCP before uTP for this session.

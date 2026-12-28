@@ -11,7 +11,7 @@ struct AddSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Add a torrent").font(.title2.weight(.bold))
-            Text("Paste a magnet link or choose a .torrent file. Shoal checks what’s inside before it downloads anything.")
+            Text("Paste one magnet link per line or choose .torrent files. Review each file list before downloading.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("magnet:?xt=urn:btih:…", text: $magnet, axis: .vertical)
                 .lineLimit(2...4)
@@ -25,7 +25,7 @@ struct AddSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Choose Files…") { store.add(magnet: magnet) }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!magnet.lowercased().hasPrefix("magnet:"))
+                    .disabled(Store.magnets(magnet).isEmpty)
                     .shoalButton(prominent: true)
             }
         }
@@ -210,12 +210,12 @@ private struct PrivacySettings: View {
                     }
                 }
             } footer: {
-                Text("Shoal sends all traffic through the VPN and pauses the moment it disconnects, so your address never shows outside it. Router port mapping and local peer discovery are off while this is on.")
+                Text("Shoal binds BitTorrent connections to a detected tunnel and pauses transfers when it disappears. Port mapping and local peer discovery are off. This setting does not cover feeds, update checks or VirusTotal requests.")
             }
             Section {
                 Toggle("Require encrypted connections", isOn: Binding(get: { requireEncryption }, set: { rules.setEncryption(required: $0) }))
             } footer: {
-                Text("Hides BitTorrent traffic from networks that slow it down. You may connect to fewer people.")
+                Text("Requires BitTorrent protocol encryption for peer connections. Peers can still see your IP address.")
             }
             Section {
                 TextField("Blocklist address (P2P or eMule DAT, may be .gz)", text: $blocklistURL)
@@ -310,17 +310,22 @@ private struct VirusTotalSettings: View {
                 if vt.hasKey && !editing {
                     LabeledContent("API key") {
                         HStack(spacing: 8) {
-                            Text(vt.keyHint ?? "").font(.body.monospaced()).foregroundStyle(.secondary)
-                                .accessibilityLabel(Text("Saved key ending in \(String(vt.keyHint?.suffix(4) ?? ""))"))
+                            if let hint = vt.keyHint {
+                                Text(hint).font(.body.monospaced()).foregroundStyle(.secondary)
+                                    .accessibilityLabel(Text("Saved key ending in \(String(hint.suffix(4)))"))
+                            }
                             Button("Change") { editing = true; key = ""; vt.resetKeyCheck(); keyFocused = true }
-                            Button("Remove", role: .destructive) { vt.setKey(nil) }
+                            Button("Remove", role: .destructive) { Task { await vt.setKey(nil) } }
                         }
                     }
-                    if vt.keyRejected {
+                    .disabled(vt.keyCheck == .checking)
+                    if case .failed(let message) = vt.keyCheck {
+                        Text(message).font(.callout).foregroundStyle(.red)
+                    } else if vt.keyRejected {
                         Label("VirusTotal rejected this key. Enter a new one.", systemImage: "exclamationmark.triangle")
                             .font(.callout).foregroundStyle(.red)
                     } else {
-                        Label("Saved in your keychain and working.", systemImage: "checkmark")
+                        Label("Saved in Keychain.", systemImage: "checkmark")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                 } else {
@@ -337,7 +342,7 @@ private struct VirusTotalSettings: View {
                                 .disabled(vt.keyCheck == .checking)
                         }
                         if case .unreachable = vt.keyCheck {
-                            Button("Save Without Checking") { vt.setKey(trimmed); finish() }
+                            Button("Save Without Checking") { Task { if await vt.setKey(trimmed) { finish() } } }
                         }
                         Button(vt.keyCheck == .checking ? "Checking…" : "Check and Save", action: save)
                             .buttonStyle(ShoalButtonStyle(prominent: true, busy: vt.keyCheck == .checking))
@@ -596,6 +601,7 @@ struct MenuBarView: View {
             Button(store.allPaused ? "Resume Everything" : "Pause Everything") {
                 store.allPaused ? store.resumeAll() : store.pauseAll()
             }
+            .disabled(!store.canToggleAll)
             Button("Add Torrent…") { show(); store.showAdd = true }
             Button("Open Shoal") { show() }
             Divider()

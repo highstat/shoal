@@ -83,9 +83,12 @@ private struct TransferDetail: View {
                         .disabled(transfer.nextChangePending)
                         if transfer.canWatch {
                             Label("Ready to watch", systemImage: "play.circle.fill")
-                        } else if let eta = transfer.playbackETA {
-                            Text("Estimated playback buffer: \(Format.duration(eta))")
-                        } else if video.done < video.size && video.id != s.nextFile {
+                        } else if let buffer = transfer.bufferStatus {
+                            Text(buffer).monospacedDigit()
+                            ProgressView(value: Double(video.verifiedPrefix), total: Double(video.playbackBuffer))
+                                .progressViewStyle(DotRailStyle(moving: transfer.isOnTheMove))
+                                .accessibilityLabel(Text(buffer))
+                        } else if !s.isDone && video.done < video.size && video.id != s.nextFile {
                             Button("Prepare for Playback") { store.chooseVideo(video, in: transfer) }
                         } else if video.verifiedPrefix >= video.playbackBuffer && video.done < video.size {
                             Text("Waiting for readable video data").font(.callout)
@@ -149,7 +152,7 @@ private struct TransferDetail: View {
                     set: { store.diagnosticsFor = $0 ? transfer.id : nil }
                 )) {
                     row("Speed", "↓ \(Format.rate(s.downloadRate))   ↑ \(Format.rate(s.uploadRate))")
-                    row("Connected to", String(localized: "\(s.peers) people (\(s.seeds) with the whole thing)"))
+                    row("Connected to", String(localized: "Peers: \(s.peers) · Seeds: \(s.seeds)"))
                     if s.swarmSeeds >= 0 { row("Sharing it overall", "\(max(s.swarmSeeds, 0) + max(s.swarmPeers, 0))") }
                     row("Downloaded", "\(Format.bytes(s.totalWantedDone)) of \(Format.bytes(s.totalWanted))")
                     row("Given back", Format.bytes(s.allTimeUpload))
@@ -166,8 +169,9 @@ private struct TransferDetail: View {
                 Divider()
                 HStack {
                     Group {
-                        if s.isDone, SharingGoal.current.enabled { Text(goalText(s)) }
-                        else if s.state == .seeding { Text("Keeps sharing until you remove it") }
+                        if transfer.isSharing, SharingGoal.current.enabled { Text(goalText(s)) }
+                        else if transfer.isSharing { Text("Sharing") }
+                        else if s.isDone && s.paused { Text("Sharing paused") }
                         else { Text("Added \(s.addedTime.formatted(date: .abbreviated, time: .shortened))") }
                     }
                     .font(.callout).foregroundStyle(.secondary)
@@ -185,15 +189,19 @@ private struct TransferDetail: View {
                         .buttonStyle(ShoalButtonStyle(prominent: true))
                         .transition(.opacity)
                 }
-                if !s.isDone && s.trust != .blocked {
+                if s.trust != .blocked {
                     Button(s.paused ? "Resume" : "Pause") { store.togglePause(transfer) }
                         .buttonStyle(ShoalButtonStyle())
                         .contentTransition(.opacity)
                         .shoalAnimation(value: s.paused)
                 }
                 Spacer(minLength: 0)
-                Button("Show in Finder") { store.reveal(transfer) }
-                    .buttonStyle(ShoalButtonStyle())
+                Button { store.reveal(transfer) } label: {
+                    Label("Show in Finder", systemImage: "folder")
+                }
+                .labelStyle(.iconOnly)
+                .help("Show in Finder")
+                .buttonStyle(ShoalButtonStyle())
             }
             .controlSize(.large)
             .padding(.horizontal, 16).padding(.vertical, 12)
@@ -303,13 +311,13 @@ private struct StationList: View {
             if s.trust == .pending { return String(localized: "Waiting for the file list") }
             if s.trust == .blocked { return String(localized: "Something looked wrong, stopped here") }
             if s.trust == .warning { return String(localized: "Allowed, with a warning") }
-            return String(localized: "Names match, no disguised programs")
+            return String(localized: "No suspicious filenames found")
         case .connected where s.trust == .blocked, .ready where s.trust == .blocked:
             return String(localized: "Not reached")
         case .connected where s.isDone:
             return String(localized: "Everything received")
         case .connected:
-            return s.peers > 0 ? String(localized: "\(s.peers) people sharing it with you") : String(localized: "Looking for people sharing it")
+            return s.peers > 0 ? String(localized: "Connected peers: \(s.peers)") : String(localized: "Looking for people sharing it")
         case .ready:
             if s.isDone { return s.completedTime.map { String(localized: "Finished at \($0.formatted(date: .omitted, time: .shortened))") } ?? String(localized: "Finished") }
             return String(localized: "\(Int(s.progress * 100))% downloaded")

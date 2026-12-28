@@ -84,7 +84,9 @@ nonisolated struct TorrentMetadata: Sendable {
     var finding: String? {
         let video: Set<String> = ["mkv", "mp4", "avi", "mov", "m4v", "wmv", "webm", "ts", "m2ts", "mpg", "mpeg", "flv"]
         let audio: Set<String> = ["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "alac", "ape"]
-        let programs: Set<String> = ["exe", "scr", "bat", "cmd", "com", "pif", "msi", "vbs", "vbe", "js", "jse", "wsf", "ps1", "hta", "cpl"]
+        let programs: Set<String> = ["exe", "scr", "bat", "cmd", "com", "pif", "msi", "vbs", "vbe", "js", "jse", "wsf", "ps1", "hta", "cpl",
+            "command", "sh", "bash", "zsh", "scpt", "applescript", "pkg", "mpkg", "app", "workflow", "scptd"]
+        let packages: Set<String> = ["app", "workflow", "scptd", "pkg", "mpkg"]
         let archives: Set<String> = ["rar", "zip", "7z", "tar", "gz"]
         let hints = ["1080p", "720p", "2160p", "4k", "x264", "x265", "h264", "h265", "hevc", "bluray", "blu-ray", "bdrip", "webrip", "web-dl", "hdtv", "dvdrip", "hdrip", "camrip", ".mkv", ".mp4", ".avi"]
         let name = name.lowercased()
@@ -93,17 +95,20 @@ nonisolated struct TorrentMetadata: Sendable {
         var hasVideo = false
         var program: String?, shortcut: String?, archive: String?
         for file in files {
-            let path = file.path as NSString
+            let original = file.path as NSString
+            if original.pathExtension.lowercased() == "lnk" { shortcut = original.lastPathComponent }
+            // Finder shows the first package name instead of its internal resources.
+            let package = original.pathComponents.dropLast().first { packages.contains(($0 as NSString).pathExtension.lowercased()) }
+            let path = (package ?? file.path) as NSString
             let ext = path.pathExtension.lowercased()
-            if video.contains(ext) { hasVideo = true; mediaBytes += file.size }
+            if video.contains(ext) && file.size > 0 { hasVideo = true; mediaBytes += file.size }
             if audio.contains(ext) { mediaBytes += file.size }
-            if ext == "lnk" { shortcut = path.lastPathComponent }
-            if programs.contains(ext) {
+            if programs.contains(ext) || ext == "dmg" {
                 let inner = (path.deletingPathExtension as NSString).pathExtension.lowercased()
                 if video.contains(inner) || audio.contains(inner) {
                     return String(localized: "“\(path.lastPathComponent)” looks like media but has a program extension.")
                 }
-                if program == nil { program = path.lastPathComponent }
+                if program == nil && ext != "dmg" { program = path.lastPathComponent }
             }
             if archives.contains(ext), archive == nil { archive = path.lastPathComponent }
         }

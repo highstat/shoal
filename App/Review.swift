@@ -1,6 +1,15 @@
 import AppKit
 import SwiftUI
 
+nonisolated extension URLResourceValues {
+    // Some mounted volumes return zero for the important-usage estimate
+    // despite reporting allocatable space through the standard capacity key.
+    var shoalAvailableBytes: Int64? {
+        if let estimate = volumeAvailableCapacityForImportantUsage, estimate > 0 { return estimate }
+        return volumeAvailableCapacity.map(Int64.init) ?? volumeAvailableCapacityForImportantUsage
+    }
+}
+
 struct ReviewSource: Identifiable {
     let id = UInt64.random(in: 1 ... .max)
     let source: String
@@ -17,7 +26,7 @@ nonisolated struct FolderBudget: Sendable {
         let root = folder.standardizedFileURL.resolvingSymlinksInPath()
         let volume = try root.resourceValues(forKeys: [.isDirectoryKey, .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
         guard volume.isDirectory == true, FileManager.default.isWritableFile(atPath: root.path),
-              let free = volume.volumeAvailableCapacityForImportantUsage ?? volume.volumeAvailableCapacity.map(Int64.init) else {
+              let free = volume.shoalAvailableBytes else {
             throw EngineError(message: String(localized: "Choose a writable folder on an available disk."))
         }
         var result = Self(free: free)
@@ -50,6 +59,8 @@ struct ReviewSheet: View {
     @State private var tree: [ManifestNode] = []
     @State private var contents: ReviewContents?
     @State private var selected: Set<Int> = []
+    @State private var query = ""
+    @State private var waiting = false
     @State private var budget: FolderBudget?
     @State private var failure: String?
     @State private var folderError: String?
@@ -61,16 +72,51 @@ struct ReviewSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Choose files to download").font(.title2.bold())
+            HStack {
+                Text("Choose files to download").font(.title2.bold()).lineLimit(1)
+                Spacer()
+                if store.drafts.count > 1 {
+                    Text("\(store.drafts.count) remaining").font(.callout).foregroundStyle(.secondary)
+                }
+            }
             if let contents {
                 Text(contents.name).font(.headline).lineLimit(2).truncationMode(.middle)
                 if contents.trust == .blocked || contents.trust == .warning {
-                    Label(Trust.sentence(contents.reason, detail: contents.detail), systemImage: "exclamationmark.shield")
-                        .foregroundStyle(contents.trust == .blocked ? Color.red : .orange)
+                    let tone = contents.trust == .blocked ? Color.red : .orange
+                    Label(Trust.sentence(contents.reason, detail: contents.detail), systemImage: "exclamationmark.shield.fill")
+                        .foregroundStyle(tone)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(tone.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("\(files.count) files · \(Format.bytes(files.reduce(0) { $0 + $1.size }))")
-                    .font(.callout).foregroundStyle(.secondary)
+            }
+            let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            let matches = search.isEmpty ? files : files.filter { $0.path.localizedStandardContains(search) }
+            if files.count > 1 {
+                HStack(spacing: 10) {
+                    TextField("Filter files", text: $query)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("filter-files")
+                        .overlay(alignment: .trailing) {
+                            if !query.isEmpty {
+                                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                                    .buttonStyle(.plain).foregroundStyle(.secondary).padding(.trailing, 5)
+                                    .accessibilityLabel("Clear filter")
+                            }
+                        }
+                    if !search.isEmpty {
+                        Button("Only Matches") { selected = Set(matches.map(\.id)) }
+                            .disabled(matches.isEmpty)
+                            .help("Keep only files matching this filter. Other files will be unchecked.")
+                            .accessibilityIdentifier("only-matches")
+                    }
+                    Button(search.isEmpty ? "Select All" : "Select Matches") { selected.formUnion(matches.map(\.id)) }
+                        .disabled(matches.isEmpty)
+                    Button(search.isEmpty ? "Select None" : "Deselect Matches") { selected.subtract(matches.map(\.id)) }
+                        .disabled(matches.isEmpty)
+                }
+                .controlSize(.small).buttonStyle(ShoalButtonStyle())
             }
             ZStack {
                 if files.isEmpty {
@@ -81,54 +127,95 @@ struct ReviewSheet: View {
                         }
                         .transition(.opacity)
                     } else {
-                        HStack {
-                            MetadataOrb().frame(width: 44, height: 44)
-                            Text("Waiting for the file list").foregroundStyle(.secondary)
+                        VStack(spacing: 12) {
+                            MetadataOrb().frame(width: 48, height: 48)
+                            if Rules.shared.active == .vpnMissing {
+                                Text("Connect to a VPN to load the file list.")
+                            } else if Rules.shared.active != nil {
+                                Text("Waiting for downloads to resume")
+                                Button("Resume Anyway") { Rules.shared.resumeAnyway() }
+                            } else {
+                                Text("Waiting for the file list").foregroundStyle(.secondary)
+                                if waiting {
+                                    Text("No file list yet. A peer with the metadata needs to be online.")
+                                        .foregroundStyle(.secondary)
+                                    Button("Retry") { attempt += 1 }
+                                }
+                            }
                         }
                         .transition(.opacity)
+                    }
+                } else if !search.isEmpty {
+                    if matches.isEmpty {
+                        ContentUnavailableView.search(text: search)
+                    } else {
+                        List(matches) { file in
+                            fileRow(index: file.id, name: file.path, path: file.path, size: file.size)
+                        }
+                        .listStyle(.inset)
                     }
                 } else {
                     List(tree, children: \.children) { node in
                         if let id = node.fileIndex, let size = node.size {
-                            Toggle(isOn: Binding(get: { selected.contains(id) }, set: { on in
-                                if on { selected.insert(id) } else { selected.remove(id) }
-                            })) {
-                                HStack {
-                                    Text(node.name).lineLimit(1).truncationMode(.middle).help(node.id)
-                                    Spacer()
-                                    Text(Format.bytes(size)).foregroundStyle(.secondary)
-                                }
-                            }.toggleStyle(.checkbox)
+                            fileRow(index: id, name: node.name, path: node.id, size: size)
                         } else {
-                            Label(node.name, systemImage: "folder")
+                            let members = node.fileIndices
+                            let count = members.lazy.filter { selected.contains($0) }.count
+                            HStack {
+                                Button {
+                                    if count == members.count { selected.subtract(members) }
+                                    else { selected.formUnion(members) }
+                                } label: {
+                                    Image(systemName: count == members.count ? "checkmark.square.fill" : (count == 0 ? "square" : "minus.square.fill"))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(Text(node.name))
+                                .accessibilityValue(Text("\(count) of \(members.count) selected"))
+                                Label(node.name, systemImage: "folder").lineLimit(1)
+                                Spacer()
+                                Text("\(count)/\(members.count)").monospacedDigit().foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .listStyle(.inset)
-                    .transition(.opacity)
                 }
             }
-            .frame(height: 210)
             .frame(maxWidth: .infinity)
+            .frame(height: 208)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(ShoalPalette.border).allowsHitTesting(false))
             .shoalAnimation(ShoalMotion.panel, value: files.isEmpty)
             .shoalAnimation(value: failure != nil)
             if !files.isEmpty {
                 HStack {
-                    Label(folder.path, systemImage: "folder").lineLimit(1).truncationMode(.middle).help(folder.path)
+                    Label((folder.path as NSString).abbreviatingWithTildeInPath, systemImage: "folder")
+                        .lineLimit(1).truncationMode(.middle).help(folder.path)
                     Spacer()
+                    Button("Use Existing Files…") { choose(existing: true) }
                     Button("Choose Folder…") { choose(existing: false) }
                 }
                 if let budget {
-                    Text("Selected \(Format.bytes(bytes)) · \(Format.bytes(budget.free)) free")
-                        .font(.callout)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .shoalAnimation(value: bytes)
+                    HStack(spacing: 6) {
+                        Text("\(selected.count) of \(files.count) selected")
+                        Text("·").foregroundStyle(.secondary)
+                        Text(Format.bytes(bytes)).fontWeight(.medium)
+                        if !search.isEmpty {
+                            let hidden = selected.count - matches.lazy.filter { selected.contains($0.id) }.count
+                            if hidden > 0 {
+                                Text("Selected outside filter: \(hidden)").foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        Text("\(Format.bytes(budget.free)) free").foregroundStyle(.secondary)
+                    }
+                    .font(.callout)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .shoalAnimation(value: bytes)
                 }
-                Button("Use Existing Files…") { choose(existing: true) }
                 if budget != nil, !fits {
                     Text("Select fewer files or choose another disk.").foregroundStyle(.red)
                 }
-                if let budget, !selected.isDisjoint(with: budget.allocated.keys) {
+                if contents?.trust != .blocked, let budget, !selected.isDisjoint(with: budget.allocated.keys) {
                     Text("Matching files will be checked by hash. Missing or damaged pieces will be downloaded.").foregroundStyle(.secondary)
                 }
                 if let folderError { Text(folderError).foregroundStyle(.red) }
@@ -137,12 +224,15 @@ struct ReviewSheet: View {
                 Text(failure).foregroundStyle(.red).textSelection(.enabled)
             }
             HStack(spacing: 10) {
+                if store.drafts.count > 1 {
+                    Button("Cancel All") { store.cancelReviews() }
+                }
                 Spacer()
                 Button("Cancel", role: .cancel) { store.finishReview(source.id) }.keyboardShortcut(.cancelAction)
                 Button { Task { try? await start() } } label: {
                     HStack(spacing: 7) {
                         if starting { BusySpinner().transition(.opacity.combined(with: .scale(scale: 0.6))) }
-                        Text(starting ? "Adding…" : "Download").contentTransition(.opacity)
+                        Text(starting ? "Adding…" : (contents?.trust == .blocked ? "Add Paused" : "Download")).contentTransition(.opacity)
                     }
                     .frame(minWidth: 92)
                     .shoalAnimation(ShoalMotion.press, value: starting)
@@ -152,20 +242,33 @@ struct ReviewSheet: View {
                 .disabled(!fits || selected.isEmpty || starting)
             }
             .buttonStyle(ShoalButtonStyle())
-            .padding(10)
-            .shoalBox()
+            .padding(.top, 4)
         }
-        .padding(24).frame(width: 540)
+        .padding(24).frame(width: 600)
         .disabled(starting).interactiveDismissDisabled()
         .task(id: attempt) { await load() }
         .task(id: BudgetKey(folder: folder, count: files.count)) { await inspectFolder() }
         .onDisappear { store.engine.cancelReview(source.id) }
     }
 
+    private func fileRow(index: Int, name: String, path: String, size: Int64) -> some View {
+        Toggle(isOn: Binding(get: { selected.contains(index) }, set: { on in
+            if on { selected.insert(index) } else { selected.remove(index) }
+        })) {
+            HStack {
+                Text(name).lineLimit(1).truncationMode(.middle).help(path)
+                Spacer()
+                Text(Format.bytes(size)).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }.toggleStyle(.checkbox)
+    }
+
     private struct BudgetKey: Equatable { var folder: URL; var count: Int }
 
     private func load() async {
         failure = nil
+        waiting = false
+        let started = ContinuousClock.now
         let scoped = source.file?.startAccessingSecurityScopedResource() == true
         defer { if scoped { source.file?.stopAccessingSecurityScopedResource() } }
         do {
@@ -177,11 +280,13 @@ struct ReviewSheet: View {
                     let summary = try await store.engine.reviewContents(source.id)
                     try Task.checkCancellation()
                     contents = summary
-                    tree = ManifestNode.tree(found.map { ($0.id, $0.path, $0.size) })
+                    let roots = ManifestNode.tree(found.map { ($0.id, $0.path, $0.size) })
+                    tree = roots.count == 1 ? (roots[0].children ?? roots) : roots
                     files = found
                     selected = Set(found.map(\.id))
                     return
                 }
+                if started.duration(to: .now) > .seconds(20) { waiting = true }
                 try await Task.sleep(for: .milliseconds(500))
             }
         } catch { if !Task.isCancelled { failure = error.localizedDescription } }

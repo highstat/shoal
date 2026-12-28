@@ -26,6 +26,9 @@ step() { printf '\033[2m==>\033[0m %s\n' "$*"; }
 step "Static universal libtorrent and OpenSSL"
 ./scripts/build-deps.sh
 
+step "Testing the release engine on loopback"
+SHOAL_DEPS=1 ./scripts/test-engine.sh
+
 step "VLCKit for the built-in player"
 ./scripts/fetch-vlckit.sh
 
@@ -39,6 +42,10 @@ cp -R "$DD/Build/Products/Release/Shoal.app" "$WORK/Shoal.app"
 APP="$WORK/Shoal.app"
 
 step "Checking the bundle"
+python3 scripts/check-bundle-paths.py "$APP"
+for notice in Licenses/*.txt; do
+  cmp "$notice" "$APP/Contents/Resources/$(basename "$notice")"
+done
 status=0
 while IFS= read -r -d '' file; do
   file -b "$file" | grep -q 'Mach-O' || continue
@@ -117,5 +124,6 @@ codesign --verify --deep --strict "$MNT/Shoal.app" || { hdiutil detach -quiet "$
 hdiutil detach -quiet "$MNT"
 # Same file without the version, so .../releases/latest/download/Shoal.dmg always works.
 cp "$DMG" "$OUT/Shoal.dmg"
+(cd "$OUT" && shasum -a 256 "Shoal-$VERSION.dmg" Shoal.dmg > SHA256SUMS)
 
 printf '\033[32m✓\033[0m %s (%s)\n' "${DMG/#$HERE\//}" "$(du -h "$DMG" | cut -f1 | tr -d ' ')"

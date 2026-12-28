@@ -11,6 +11,8 @@ final class PlayerModel {
     let player = VLCMediaPlayer()
     let title: String
     private(set) var playing = false
+    private(set) var muted = false
+    private(set) var volume = 100
     private(set) var position: Double = 0
     private(set) var elapsed = "0:00"
     private(set) var duration = "--:--"
@@ -25,6 +27,10 @@ final class PlayerModel {
     func noteActivity() { activity &+= 1 }
 
     @ObservationIgnored private var timer: Timer?
+    // VLC can recreate its audio output on startup, replay or track changes.
+    @ObservationIgnored private var requestedVolume: Int?
+    @ObservationIgnored private var requestedMute: Bool?
+    @ObservationIgnored private var pausedByUser = false
 
     init(request: PlaybackRequest) {
         title = request.video.lastPathComponent
@@ -49,9 +55,21 @@ final class PlayerModel {
 
     private func tick() {
         playing = player.isPlaying
+        if let audio = player.audio {
+            if let requestedVolume {
+                if audio.volume >= 0, audio.volume != requestedVolume { audio.volume = Int32(requestedVolume) }
+            } else if audio.volume >= 0 {
+                volume = min(100, Int(audio.volume))
+            }
+            if let requestedMute {
+                if audio.isMuted != requestedMute { audio.isMuted = requestedMute }
+            } else {
+                muted = audio.isMuted
+            }
+        }
         failed = player.state == .error
         if scrubbing == nil { position = Double(player.position) }
-        elapsed = player.time.stringValue
+        elapsed = player.time.intValue > 0 ? player.time.stringValue : "00:00"
         if let length = player.media?.length, length.intValue > 0 { duration = length.stringValue }
         let audioNames = player.audioTrackNames as? [String] ?? []
         let audioIDs = (player.audioTrackIndexes as? [NSNumber] ?? []).map(\.int32Value)
@@ -65,9 +83,36 @@ final class PlayerModel {
         subtitle = player.currentVideoSubTitleIndex
     }
 
+    func toggleMute() {
+        muted.toggle()
+        requestedMute = muted
+        player.audio?.isMuted = muted
+    }
+
+    func setVolume(_ value: Int) {
+        volume = min(100, max(0, value))
+        requestedVolume = volume
+        player.audio?.volume = Int32(volume)
+        if muted { toggleMute() }
+    }
+
     func togglePlay() {
-        if player.isPlaying { player.pause() } else { player.play() }
-        playing.toggle()
+        if player.isPlaying {
+            pausedByUser = true
+            player.pause()
+            playing = false
+        } else {
+            // VLCKit can pause on the final frame. Its timestamps update less often
+            // than the video, so the last reported time can lag by a few frames.
+            if !pausedByUser, player.state == .paused || player.state == .ended,
+               let length = player.media?.length.intValue, length > 0,
+               player.time.intValue >= max(1, length - 750) {
+                seek(to: 0)
+            }
+            pausedByUser = false
+            player.play()
+            playing = true
+        }
     }
 
     func seek(to fraction: Double) {
@@ -98,11 +143,13 @@ final class PlayerModel {
 enum PlayerWindows {
     private static var open: [NSWindow: PlayerModel] = [:]
     private static var monitors: [ObjectIdentifier: Any] = [:]
+    private static var closeObservers: [ObjectIdentifier: NSObjectProtocol] = [:]
 
     private static func close(_ id: ObjectIdentifier) {
         guard let window = open.keys.first(where: { ObjectIdentifier($0) == id }) else { return }
         open[window]?.stop()
         open[window] = nil
+        if let observer = closeObservers.removeValue(forKey: id) { NotificationCenter.default.removeObserver(observer) }
         if let monitor = monitors.removeValue(forKey: id) { NSEvent.removeMonitor(monitor) }
     }
 
@@ -137,7 +184,7 @@ enum PlayerWindows {
         window.setFrameAutosaveName("ShoalPlayer")
         open[window] = model
         let id = ObjectIdentifier(window)
-        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
+        closeObservers[id] = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
             MainActor.assumeIsolated { close(id) }
         }
         let monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .keyDown]) { [weak window] event in
@@ -146,6 +193,11 @@ enum PlayerWindows {
             model.noteActivity()
             if event.type == .keyDown {
                 let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                if flags.isDisjoint(with: [.command, .option, .control]),
+                   event.charactersIgnoringModifiers?.lowercased() == "m" || event.keyCode == 46 {
+                    if !event.isARepeat { model.toggleMute() }
+                    return nil
+                }
                 if flags == .command, event.charactersIgnoringModifiers == "w" { window.performClose(nil); return nil }
                 if event.keyCode == 53, window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil); return nil }
             }
@@ -163,6 +215,7 @@ struct PlayerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let model: PlayerModel
     @State private var controlsVisible = true
+    @State private var adjustingVolume = false
     @State private var lastMove = Date()
     @FocusState private var focused: Bool
 
@@ -190,12 +243,14 @@ struct PlayerView: View {
         .onKeyPress(.space) { model.togglePlay(); reveal(); return .handled }
         .onKeyPress(.leftArrow) { model.skip(seconds: -10); reveal(); return .handled }
         .onKeyPress(.rightArrow) { model.skip(seconds: 10); reveal(); return .handled }
+        .onKeyPress(.upArrow) { model.setVolume(model.volume + 5); reveal(); return .handled }
+        .onKeyPress(.downArrow) { model.setVolume(model.volume - 5); reveal(); return .handled }
         .onKeyPress("f") { NSApp.keyWindow?.toggleFullScreen(nil); return .handled }
         .task {
             // Hide the controls after a few quiet seconds while playing.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
-                if model.playing && controlsVisible && Date().timeIntervalSince(lastMove) > 2.5 {
+                if model.playing && model.scrubbing == nil && !adjustingVolume && controlsVisible && Date().timeIntervalSince(lastMove) > 2.5 {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { controlsVisible = false }
                     NSCursor.setHiddenUntilMouseMoves(true)
                 }
@@ -214,7 +269,7 @@ struct PlayerView: View {
     private var controls: some View {
         VStack(spacing: 10) {
             ScrubBar(model: model)
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 Button { model.togglePlay() } label: {
                     Image(systemName: model.playing ? "pause.fill" : "play.fill")
                         .font(.system(size: 17, weight: .semibold))
@@ -229,6 +284,18 @@ struct PlayerView: View {
                 Text("\(model.elapsed) / \(model.duration)")
                     .font(.callout.monospacedDigit()).foregroundStyle(.white.opacity(0.85))
                 Spacer(minLength: 8)
+                Button { model.toggleMute() } label: {
+                    Image(systemName: model.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .frame(width: 20)
+                }
+                .accessibilityLabel(model.muted ? Text("Unmute") : Text("Mute"))
+                .disabled(model.audioTracks.isEmpty)
+                Slider(value: Binding(get: { Double(model.volume) }, set: { model.setVolume(Int($0.rounded())) }),
+                       in: 0...100, onEditingChanged: { adjustingVolume = $0; reveal() })
+                    .frame(minWidth: 48, idealWidth: 84, maxWidth: 100)
+                    .controlSize(.small).tint(.white)
+                    .disabled(model.audioTracks.isEmpty)
+                    .accessibilityLabel(Text("Volume"))
                 Menu {
                     if model.audioTracks.isEmpty { Text("No audio tracks") }
                     ForEach(model.audioTracks, id: \.id) { track in
@@ -236,7 +303,7 @@ struct PlayerView: View {
                             if track.id == model.audioTrack { Label(track.name, systemImage: "checkmark") } else { Text(track.name) }
                         }
                     }
-                } label: { Image(systemName: "speaker.wave.2") }
+                } label: { Image(systemName: "waveform") }
                     .menuIndicator(.hidden).fixedSize()
                     .accessibilityLabel(Text("Audio track"))
                 Menu {

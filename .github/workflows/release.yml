@@ -8,7 +8,23 @@ permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.lookup.outputs.published }}
+    steps:
+      - name: Keep existing release assets and checksums intact
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
+    needs: check
+    if: needs.check.outputs.published != 'true'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -35,8 +51,4 @@ jobs:
           if [ -f CHANGELOG.md ]; then
             notes="$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md)"
           fi
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.dmg --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/*.dmg --title "Shoal ${GITHUB_REF_NAME#v}" --notes "${notes:-Shoal ${GITHUB_REF_NAME#v}}"
-          fi
+          gh release create "$GITHUB_REF_NAME" "dist/Shoal-${GITHUB_REF_NAME#v}.dmg" dist/Shoal.dmg dist/SHA256SUMS --verify-tag --title "Shoal ${GITHUB_REF_NAME#v}" --notes "${notes:-Shoal ${GITHUB_REF_NAME#v}}"

@@ -50,7 +50,7 @@ enum Kind: Int, CaseIterable, Identifiable {
 }
 
 enum SidebarItem: Hashable {
-    case all, downloading, sharing, finished
+    case all, downloading, sharing, finished, paused, attention
     case kind(Kind)
 }
 
@@ -108,10 +108,10 @@ final class Transfer: Identifiable {
 
     var stallReason: String? { issue?.title }
 
-    var playbackETA: TimeInterval? {
-        guard let video, video.id == snap.nextFile || snap.sequential, video.verifiedPrefix < video.playbackBuffer,
-              snap.downloadRate > 0, !snap.paused, !snap.queued else { return nil }
-        return TimeInterval(video.playbackBuffer - video.verifiedPrefix) / TimeInterval(snap.downloadRate)
+    var bufferStatus: String? {
+        guard let video, video.id == snap.nextFile || snap.sequential,
+              !snap.isDone, video.verifiedPrefix < video.playbackBuffer else { return nil }
+        return String(localized: "Playback buffer: \(Format.bytes(video.verifiedPrefix)) of \(Format.bytes(video.playbackBuffer))")
     }
     var canWatch: Bool {
         snap.trust != .blocked && !snap.gated && snap.state != .checking && video != nil && video?.id == playable
@@ -124,7 +124,58 @@ final class Transfer: Identifiable {
         self.snap = snap
     }
 
-    var isOnTheMove: Bool { !snap.isDone && snap.trust != .blocked && !snap.paused }
+    var needsAttention: Bool {
+        snap.trust == .blocked || snap.storageMissing || snap.diskIssue != 0 || !snap.error.isEmpty || virusWarning != nil
+    }
+    var virusWarning: (file: String, verdict: VTVerdict)? {
+        guard !VirusTotal.shared.states.isEmpty else { return nil }
+        let root = URL(fileURLWithPath: snap.savePath).appendingPathComponent(snap.name)
+        guard let worst = VirusTotal.shared.worst(under: root), worst.verdict.level == .danger else { return nil }
+        return worst
+    }
+    var isOnTheMove: Bool {
+        !snap.isDone && snap.trust != .blocked && !snap.paused && snap.diskIssue == 0
+            && snap.error.isEmpty && !snap.storageMissing
+    }
+    var isSharing: Bool { snap.isDone && !snap.paused && !snap.queued && snap.error.isEmpty }
+
+    func matches(_ item: SidebarItem) -> Bool {
+        switch item {
+        case .all: true
+        case .downloading: isOnTheMove
+        case .sharing: isSharing
+        case .finished: snap.isDone
+        case .paused: snap.paused && snap.trust != .blocked
+        case .attention: needsAttention
+        case .kind(let k): kind == k
+        }
+    }
+}
+
+enum QueueSort: String, CaseIterable {
+    case added, name, size, progress
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .added: "Newest first"
+        case .name: "Name"
+        case .size: "Largest first"
+        case .progress: "Most complete"
+        }
+    }
+
+    func ordered(_ a: Transfer, _ b: Transfer) -> Bool {
+        switch self {
+        case .name:
+            let result = a.displayName.localizedStandardCompare(b.displayName)
+            if result != .orderedSame { return result == .orderedAscending }
+        case .size where a.snap.totalWanted != b.snap.totalWanted: return a.snap.totalWanted > b.snap.totalWanted
+        case .progress where a.snap.progress != b.snap.progress: return a.snap.progress > b.snap.progress
+        default: break
+        }
+        if a.snap.addedTime != b.snap.addedTime { return a.snap.addedTime > b.snap.addedTime }
+        return a.id < b.id
+    }
 }
 
 struct Totals: Equatable {
@@ -188,8 +239,12 @@ final class Store {
         downloadFolder = saved.map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
         let port = defaults.integer(forKey: "listenPort")
+        // Local integration runs use an isolated state directory and a loopback-only tracker.
+        let environment = ProcessInfo.processInfo.environment
+        let localTest = environment["SHOAL_STATE_DIRECTORY"]?.hasPrefix("/") == true && environment["SHOAL_LOOPBACK"] == "1"
         engine = Engine(stateDirectory: Self.stateDirectory, port: (1...65535).contains(port) ? port : 51413,
-                        profile: defaults.object(forKey: "performanceProfile") as? Int ?? 1)
+                        profile: defaults.object(forKey: "performanceProfile") as? Int ?? 1,
+                        loopback: localTest, suspended: !localTest)
         if let message = engine.startupMessage {
             // Another Shoal window owns this data folder: bring it forward instead of opening a dead copy.
             if engine.startupError == EBUSY, let owner = Self.lockOwner() {
@@ -200,7 +255,7 @@ final class Store {
             alert = message
             return
         }
-        Rules.shared.attach(engine)
+        if !localTest { Rules.shared.attach(engine) }
         engine.start { snaps, completed, mappedPort in
             Task { @MainActor in
                 Store.shared.mappedPort = mappedPort
@@ -215,7 +270,7 @@ final class Store {
                 }
             }
         }
-        Task { @MainActor in Feeds.shared.start(); AppUpdates.shared.start() }
+        if !localTest { Task { @MainActor in Feeds.shared.start(); AppUpdates.shared.start() } }
     }
 
     // MARK: snapshots
@@ -250,7 +305,7 @@ final class Store {
         if let sel = selection, removed.contains(sel) { selection = nil }
         if let p = pendingSelection, index[p] != nil {
             pendingSelection = nil
-            Task { @MainActor in self.selection = p }
+            selection = p
         }
 
         var t = Totals()
@@ -272,7 +327,8 @@ final class Store {
             // A finished transfer refreshes slowly once its video is known to open; until then (for example while
             // resume data is checked after launch) keep polling so Watch appears without a 15 s wait.
             let settled = transfer.snap.isDone && transfer.kind != nil && (transfer.video == nil || transfer.playable != nil)
-            let interval: TimeInterval = settled ? 15 : 2
+            let buffering = transfer.snap.nextFile != nil || transfer.snap.sequential
+            let interval: TimeInterval = settled ? 15 : (buffering || transfer.snap.isDone ? 0 : 2)
             guard Date().timeIntervalSince(transfer.lastFileUpdate) >= interval else { continue }
             transfer.refreshing = true
             Task { await updateFiles(transfer) }
@@ -306,30 +362,20 @@ final class Store {
     func transfer(_ id: String?) -> Transfer? { id.flatMap { index[$0] } }
 
     var visible: [Transfer] {
-        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
         return transfers.filter { t in
-            let pass: Bool
-            switch sidebar {
-            case .all: pass = true
-            case .downloading: pass = !t.snap.isDone && t.snap.trust != .blocked
-            case .sharing: pass = t.snap.state == .seeding && t.snap.trust != .blocked
-            case .finished: pass = t.snap.isDone
-            case .kind(let k): pass = t.kind == k
-            }
-            return pass && (q.isEmpty || t.displayName.lowercased().contains(q) || t.snap.name.lowercased().contains(q))
+            t.matches(sidebar) && (q.isEmpty || t.displayName.localizedStandardContains(q)
+                || t.snap.name.localizedStandardContains(q) || t.files.contains { $0.path.localizedStandardContains(q) })
         }
     }
 
     func count(_ item: SidebarItem) -> Int {
-        transfers.reduce(0) { n, t in
-            switch item {
-            case .all: n + 1
-            case .downloading: n + (t.snap.isDone || t.snap.trust == .blocked ? 0 : 1)
-            case .sharing: n + (t.snap.state == .seeding && t.snap.trust != .blocked ? 1 : 0)
-            case .finished: n + (t.snap.isDone ? 1 : 0)
-            case .kind(let k): n + (t.kind == k ? 1 : 0)
-            }
-        }
+        transfers.reduce(0) { $0 + ($1.matches(item) ? 1 : 0) }
+    }
+
+    func clearFilters() {
+        sidebar = .all
+        search = ""
     }
 
     // MARK: adding
@@ -342,9 +388,23 @@ final class Store {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func add(magnet: String) {
-        let link = magnet.trimmingCharacters(in: .whitespacesAndNewlines)
-        enqueue(.init(source: link, file: nil))
+    // One link per line. Keep the original order and never silently drop malformed lines.
+    static func magnets(_ text: String) -> [String] {
+        var seen = Set<String>()
+        var links: [String] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            let link = line.trimmingCharacters(in: .whitespaces)
+            if link.isEmpty { continue }
+            guard link.lowercased().hasPrefix("magnet:?"), !link.contains(where: \.isWhitespace) else { return [] }
+            if seen.insert(link).inserted { links.append(link) }
+        }
+        return links
+    }
+
+    @discardableResult func add(magnet: String) -> Bool {
+        let links = Self.magnets(magnet)
+        for link in links { enqueue(.init(source: link, file: nil)) }
+        return !links.isEmpty
     }
 
     func add(file: URL) { enqueue(.init(source: file.path, file: file)) }
@@ -354,12 +414,30 @@ final class Store {
         showAdd = true
     }
 
+    func cancelReviews() {
+        if let token = drafts.first?.id { engine.cancelReview(token) }
+        drafts.removeAll()
+        showAdd = false
+    }
+
     func finishReview(_ token: UInt64, added id: String? = nil) {
         guard drafts.first?.id == token else { return }
         engine.cancelReview(token)
         drafts.removeFirst()
-        if let id { sidebar = .all; search = ""; pendingSelection = id }
+        if let id {
+            clearFilters()
+            if index[id] != nil { selection = id }
+            else { pendingSelection = id }
+        }
         showAdd = !drafts.isEmpty
+    }
+
+    func showCompletedTransfer(_ id: String) {
+        clearFilters()
+        reopenMain?()
+        NSApp.activate(ignoringOtherApps: true)
+        if let item = transfer(id) { details(item) }
+        else { pendingSelection = id }
     }
 
     func details(_ t: Transfer, diagnostics: Bool = false) {
@@ -379,8 +457,9 @@ final class Store {
     func setSequential(_ t: Transfer, _ on: Bool) { engine.setSequential(t.id, on) }
     func downloadAnyway(_ t: Transfer) { engine.overrideTrust(t.id) }
 
-    var allPaused: Bool { !transfers.isEmpty && transfers.allSatisfy { $0.snap.paused || $0.snap.isDone } }
-    func pauseAll() { for t in transfers where !t.snap.paused { engine.pause(t.id) } }
+    var canToggleAll: Bool { transfers.contains { $0.snap.trust != .blocked } }
+    var allPaused: Bool { canToggleAll && transfers.allSatisfy { $0.snap.trust == .blocked || $0.snap.paused } }
+    func pauseAll() { for t in transfers where !t.snap.paused && t.snap.trust != .blocked { engine.pause(t.id) } }
     func resumeAll() { for t in transfers where t.snap.paused && t.snap.trust != .blocked { engine.resume(t.id) } }
 
     func reveal(_ t: Transfer) {

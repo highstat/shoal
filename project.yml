@@ -18,8 +18,14 @@ settings:
     DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: NO
     DEAD_CODE_STRIPPING: YES
-    MARKETING_VERSION: "0.2.2"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "5"
+  configs:
+    Release:
+      # Keep the debug map (including absolute source paths) out of distributed binaries.
+      DEPLOYMENT_POSTPROCESSING: YES
+      STRIP_INSTALLED_PRODUCT: YES
+      STRIP_STYLE: debugging
 targets:
   ShoalEngine:
     type: library.static

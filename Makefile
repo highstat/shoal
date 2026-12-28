@@ -34,3 +34,7 @@ deps:
 # Universal Shoal.app without Homebrew run-time dependencies, packed into dist/Shoal-<version>.dmg.
 dmg:
 	./scripts/make-dmg.sh
+
+.PHONY: test
+test:
+	./scripts/test-engine.sh

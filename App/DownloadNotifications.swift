@@ -56,12 +56,20 @@ final class DownloadNotifications: NSObject, UNUserNotificationCenterDelegate {
             content.body = transfer.name
             content.sound = .default
             content.threadIdentifier = "downloads"
+            content.userInfo = ["transfer": transfer.id]
             do {
                 try await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
             } catch {
                 deliveryError = error.localizedDescription
             }
         }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                             didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              let id = response.notification.request.content.userInfo["transfer"] as? String else { return }
+        await Store.shared.showCompletedTransfer(id)
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

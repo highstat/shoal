@@ -102,7 +102,8 @@ bool write_file(fs::path const &p, std::vector<char> const &buf) {
 Trust check_contents(lt::torrent_info const &ti) {
     static const std::set<std::string> video = {"mkv", "mp4", "avi", "mov", "m4v", "wmv", "webm", "ts", "m2ts", "mpg", "mpeg", "flv"};
     static const std::set<std::string> audio = {"mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "alac", "ape"};
-    static const std::set<std::string> winprog = {"exe", "scr", "bat", "cmd", "com", "pif", "msi", "vbs", "vbe", "js", "jse", "wsf", "ps1", "hta", "cpl"};
+    static const std::set<std::string> programs = {"exe", "scr", "bat", "cmd", "com", "pif", "msi", "vbs", "vbe", "js", "jse", "wsf", "ps1", "hta", "cpl",
+        "command", "sh", "bash", "zsh", "scpt", "applescript", "pkg", "mpkg", "app", "workflow", "scptd"};
     static const std::set<std::string> archive = {"rar", "zip", "7z", "tar", "gz"};
     static const char *video_hints[] = {"1080p", "720p", "2160p", "4k", "x264", "x265", "h264", "h265", "hevc", "bluray", "blu-ray", "bdrip", "webrip", "web-dl", "hdtv", "dvdrip", "hdrip", "camrip", ".mkv", ".mp4", ".avi"};
 
@@ -121,19 +122,34 @@ Trust check_contents(lt::torrent_info const &ti) {
         std::string e = ext_of(path);
         int64_t sz = fs_.file_size(i);
         total += sz;
-        if (video.count(e)) video_bytes += sz;
-        if (audio.count(e)) audio_bytes += sz;
         if (e == "lnk") shortcut = path;
-        if (winprog.count(e)) {
-            // A media extension right before the program extension: "movie.mp4.exe"
-            std::string stem = path.substr(0, path.size() - e.size() - 1);
-            std::string inner = ext_of(stem);
-            if (video.count(inner) || audio.count(inner)) { t.state = SHOAL_TRUST_BLOCKED; t.reason = SHOAL_REASON_DISGUISED_PROGRAM; t.detail = path; return t; }
-            if (program.empty()) program = path;
+        // Finder hides bundle contents. Inspect the displayed package name, not its resources.
+        std::string candidate = path;
+        for (auto slash = path.find('/'); slash != std::string::npos; slash = path.find('/', slash + 1)) {
+            auto dot = path.rfind('.', slash);
+            if (dot == std::string::npos || slash - dot > 9) continue;
+            auto ext = lower(path.substr(dot + 1, slash - dot - 1));
+            if (ext == "app" || ext == "workflow" || ext == "scptd" || ext == "pkg" || ext == "mpkg") {
+                candidate = path.substr(0, slash);
+                break;
+            }
         }
-        if (archive.count(e) && archive_file.empty()) archive_file = path;
+        auto ext = ext_of(candidate);
+        if (video.count(ext)) video_bytes += sz;
+        if (audio.count(ext)) audio_bytes += sz;
+        if (programs.count(ext) || ext == "dmg") {
+            auto inner = ext_of(candidate.substr(0, candidate.find_last_of('.')));
+            if (video.count(inner) || audio.count(inner)) {
+                t.state = SHOAL_TRUST_BLOCKED;
+                t.reason = SHOAL_REASON_DISGUISED_PROGRAM;
+                t.detail = candidate;
+                return t;
+            }
+            if (program.empty() && ext != "dmg") program = candidate;
+        }
+        if (archive.count(ext) && archive_file.empty()) archive_file = path;
     }
-    bool media = named_video || (total > 0 && (video_bytes + audio_bytes) * 2 > total);
+    bool media = named_video || (total > 0 && video_bytes + audio_bytes > total / 2);
     if (media && !program.empty()) { t.state = SHOAL_TRUST_BLOCKED; t.reason = SHOAL_REASON_DISGUISED_PROGRAM; t.detail = program; return t; }
     if (!shortcut.empty()) { t.state = SHOAL_TRUST_BLOCKED; t.reason = SHOAL_REASON_SHORTCUT; t.detail = shortcut; return t; }
     if (named_video && video_bytes == 0) {
@@ -244,6 +260,17 @@ struct shoal_session {
     bool mapping_failed = false;
     std::chrono::steady_clock::time_point mapping_since = std::chrono::steady_clock::now();
     bool mapping_enabled = true;
+    bool loopback = false;
+
+    void apply_network(lt::settings_pack const &settings) {
+        ses->apply_settings(settings);
+        if (draft && draft->metadata_session) draft->metadata_session->apply_settings(settings);
+    }
+
+    void apply_filter(lt::ip_filter const &filter) {
+        ses->set_ip_filter(filter);
+        if (draft && draft->metadata_session) draft->metadata_session->set_ip_filter(filter);
+    }
     bool tcp_first = false;
     std::unique_ptr<lt::session> ses;
     fs::path dir;
@@ -274,12 +301,30 @@ struct shoal_session {
     std::set<std::string> relocating;
     int pending_resume = 0;
 
+    // Reserve priority 7 for the playback buffer. Giving the entire file
+    // the same priority lets ordinary requests compete with its first pieces.
+    static constexpr lt::download_priority_t next_priority{6};
+    static constexpr int64_t buffer_bytes = 8 * 1024 * 1024;
+
+    void schedule_buffer(lt::torrent_handle const &h, int file) {
+        auto ti = h.torrent_file();
+        if (!ti || file < 0 || file >= ti->num_files() || h.status({}).is_seeding) return;
+        lt::file_index_t index(file);
+        auto const &layout = ti->layout();
+        auto size = layout.file_size(index);
+        if (size <= 0 || layout.pad_file_at(index) || h.file_priority(index) == lt::dont_download) return;
+        auto first = layout.map_file(index, 0, 1).piece;
+        auto last = layout.map_file(index, std::min(size, buffer_bytes) - 1, 1).piece;
+        for (int p = int(first); p <= int(last); ++p)
+            h.set_piece_deadline(lt::piece_index_t(p), (p - int(first) + 1) * 100);
+    }
+
     fs::path boost_path(std::string const &id) const { return dir / "resume" / (id + ".next"); }
     void clear_boost(std::string const &id, lt::torrent_handle const &h) {
         auto it = next.find(id);
         if (it == next.end()) return;
-        h.file_priority(lt::file_index_t(it->second.file), lt::download_priority_t(it->second.original));
         h.clear_piece_deadlines();
+        h.file_priority(lt::file_index_t(it->second.file), lt::download_priority_t(it->second.original));
         next.erase(it);
         std::error_code ec;
         fs::remove(boost_path(id), ec);
@@ -328,9 +373,12 @@ struct shoal_session {
         Boost b;
         auto ti = h.torrent_file();
         if (ti && std::ifstream(boost_path(id)) >> b.file >> b.original &&
-            b.file >= 0 && b.file < ti->num_files() && b.original >= 0 && b.original < 7) {
+            b.file >= 0 && b.file < ti->num_files() && b.original > 0 && b.original <= 7 &&
+            !ti->layout().pad_file_at(lt::file_index_t(b.file)) &&
+            h.file_priority(lt::file_index_t(b.file)) != lt::dont_download) {
             next[id] = b;
-            h.file_priority(lt::file_index_t(b.file), lt::top_priority);
+            h.file_priority(lt::file_index_t(b.file), next_priority);
+            schedule_buffer(h, b.file);
         }
         status[id] = h.status();
         if (!trust.count(id)) trust[id] = Trust{};
@@ -353,6 +401,13 @@ struct shoal_session {
                 std::string id = stable_id(mr->handle, mr->handle.info_hashes());
                 apply_trust(id, mr->handle);
                 request_resume(mr->handle);
+            } else if (auto *fp = lt::alert_cast<lt::file_prio_alert>(a)) {
+                // A completed asynchronous file update resets per-piece priorities.
+                auto it = ids.find(fp->handle);
+                if (it == ids.end() || !fp->handle.is_valid() || fp->error) continue;
+                auto boost = next.find(it->second);
+                if (boost != next.end()) schedule_buffer(fp->handle, boost->second.file);
+                request_resume(fp->handle);
             } else if (auto *piece = lt::alert_cast<lt::piece_finished_alert>(a)) {
                 received_piece.insert(piece->handle);
             } else if (auto *change = lt::alert_cast<lt::state_changed_alert>(a)) {
@@ -442,7 +497,8 @@ shoal_session *shoal_session_create(const char *state_dir, int listen_port, cons
     return shoal_session_open(state_dir, listen_port, user_agent, 1, false);
 }
 
-shoal_session *shoal_session_open(const char *state_dir, int listen_port, const char *user_agent, int profile, bool loopback) {
+static shoal_session *open_session(const char *state_dir, int listen_port, const char *user_agent,
+                                   int profile, bool loopback, bool suspended) {
     auto owner = std::make_unique<shoal_session>();
     auto *s = owner.get();
     s->dir = state_dir;
@@ -468,11 +524,16 @@ shoal_session *shoal_session_open(const char *state_dir, int listen_port, const 
     raise_descriptor_limit();
     s->limits = profile_limits(profile);
     s->tcp_first = configure(sp, profile, s->limits);
+    s->loopback = loopback;
+    if (suspended) {
+        params.flags |= lt::session::paused;
+        loopback = true; // No external listeners, peer discovery or port mapping during app startup.
+    }
     s->mapping_enabled = !loopback;
     sp.set_str(lt::settings_pack::listen_interfaces, loopback ? "127.0.0.1:" + port : "0.0.0.0:" + port + ",[::]:" + port);
     if (loopback) sp.set_str(lt::settings_pack::outgoing_interfaces, "127.0.0.1");
     sp.set_str(lt::settings_pack::user_agent, user_agent ? user_agent : "Shoal");
-    sp.set_str(lt::settings_pack::peer_fingerprint, lt::generate_fingerprint("SH", 0, 1));
+    sp.set_str(lt::settings_pack::peer_fingerprint, lt::generate_fingerprint("SH", 0, 3));
     sp.set_int(lt::settings_pack::alert_mask, lt::alert_category::status | lt::alert_category::error | lt::alert_category::storage | lt::alert_category::port_mapping | lt::alert_category::piece_progress);
     sp.set_bool(lt::settings_pack::enable_dht, !loopback);
     sp.set_bool(lt::settings_pack::enable_lsd, !loopback);
@@ -497,9 +558,24 @@ shoal_session *shoal_session_open(const char *state_dir, int listen_port, const 
             atp.flags |= lt::torrent_flags::paused;
             atp.flags &= ~lt::torrent_flags::auto_managed;
         }
+        // Re-evaluate old resume records before rejoining the swarm. A new release may
+        // recognize a file type the previous contents check did not know about.
+        if (!atp.ti || check_contents(*atp.ti).state == SHOAL_TRUST_BLOCKED) {
+            atp.flags |= lt::torrent_flags::upload_mode;
+            atp.flags &= ~lt::torrent_flags::auto_managed;
+            if (atp.ti) atp.flags |= lt::torrent_flags::paused;
+        }
         s->ses->async_add_torrent(std::move(atp));
     }
     return owner.release();
+}
+
+shoal_session *shoal_session_open(const char *dir, int port, const char *agent, int profile, bool loopback) {
+    return open_session(dir, port, agent, profile, loopback, false);
+}
+
+shoal_session *shoal_session_suspended(const char *dir, int port, const char *agent, int profile) {
+    return open_session(dir, port, agent, profile, false, true);
 }
 
 void shoal_session_destroy(shoal_session *s, int timeout_ms) {
@@ -571,8 +647,13 @@ int shoal_prepare(shoal_session *s, uint64_t token, const char *source, bool mag
             request.flags |= lt::torrent_flags::upload_mode | lt::torrent_flags::default_dont_download;
             request.flags &= ~(lt::torrent_flags::auto_managed | lt::torrent_flags::paused);
             request.save_path = (s->dir / "metadata").string();
-            auto params = s->ses->session_state(lt::session_handle::save_dht_state);
-            params.settings.set_str(lt::settings_pack::listen_interfaces, "0.0.0.0:0,[::]:0");
+            // A draft uses a separate session but follows the same routing, encryption and IP policy.
+            auto params = s->ses->session_state(lt::session_handle::save_dht_state
+                | lt::session_handle::save_settings | lt::session_handle::save_ip_filter);
+            if (s->ses->is_paused()) params.flags |= lt::session::paused;
+            auto device = s->ses->get_settings().get_str(lt::settings_pack::outgoing_interfaces);
+            params.settings.set_str(lt::settings_pack::listen_interfaces, device.empty()
+                ? "0.0.0.0:0,[::]:0" : device + ":0");
             params.settings.set_bool(lt::settings_pack::enable_upnp, false);
             params.settings.set_bool(lt::settings_pack::enable_natpmp, false);
             draft->metadata_session = std::make_unique<lt::session>(std::move(params));
@@ -741,10 +822,8 @@ bool shoal_download_next(shoal_session *s, const char *id, int file) {
     auto record = std::to_string(file) + " " + std::to_string(original);
     if (!write_file(s->boost_path(id), {record.begin(), record.end()})) return false;
     s->next[id] = {file, original};
-    h.file_priority(index, lt::top_priority);
-    auto first = layout.map_file(index, 0, 1).piece;
-    auto last = layout.map_file(index, std::min<int64_t>(size, 8 * 1024 * 1024) - 1, 1).piece;
-    for (int p = int(first); p <= int(last); ++p) h.set_piece_deadline(lt::piece_index_t(p), (p - int(first) + 1) * 100);
+    h.file_priority(index, shoal_session::next_priority);
+    s->schedule_buffer(h, file);
     s->request_resume(h);
     return true;
 }
@@ -856,7 +935,7 @@ int shoal_files(shoal_session *s, const char *id, shoal_file *out, int max) {
             f.verified_prefix = 0;
             if (f.size > 0) {
                 auto start = files.file_offset(i);
-                auto target = std::min<int64_t>(f.size, 8 * 1024 * 1024);
+                auto target = std::min<int64_t>(f.size, shoal_session::buffer_bytes);
                 while (f.verified_prefix < target) {
                     auto offset = start + f.verified_prefix;
                     lt::piece_index_t piece(int(offset / ti->piece_length()));
@@ -962,7 +1041,7 @@ void shoal_set_rate_limits(shoal_session *s, int download, int upload) {
     lt::settings_pack p;
     p.set_int(lt::settings_pack::download_rate_limit, std::max(0, download));
     p.set_int(lt::settings_pack::upload_rate_limit, std::max(0, upload));
-    s->ses->apply_settings(std::move(p));
+    s->apply_network(p);
 }
 
 void shoal_set_profile(shoal_session *s, int profile) {
@@ -987,7 +1066,11 @@ int shoal_connection_limit(shoal_session *s) { return s->limits.connections; }
 int shoal_file_limit(shoal_session *s) { return s->limits.files; }
 
 void shoal_pause_all(shoal_session *s, bool paused) {
-    if (paused) s->ses->pause(); else s->ses->resume();
+    auto apply = [paused](lt::session &session) {
+        if (paused) session.pause(); else session.resume();
+    };
+    apply(*s->ses);
+    if (s->draft && s->draft->metadata_session) apply(*s->draft->metadata_session);
 }
 
 int shoal_move_storage(shoal_session *s, const char *id, const char *folder, char *err, size_t len) {
@@ -1012,33 +1095,31 @@ void shoal_set_encryption(shoal_session *s, bool required) {
     p.set_int(lt::settings_pack::in_enc_policy, policy);
     p.set_int(lt::settings_pack::allowed_enc_level, required ? lt::settings_pack::pe_rc4 : lt::settings_pack::pe_both);
     p.set_bool(lt::settings_pack::prefer_rc4, required);
-    s->ses->apply_settings(std::move(p));
+    s->apply_network(p);
 }
 
 void shoal_bind_interface(shoal_session *s, const char *interface_name) {
     std::string port = std::to_string(s->listen_port);
-    std::string name = interface_name ? interface_name : "";
-    lt::settings_pack p;
+    std::string name = s->loopback ? "127.0.0.1" : (interface_name ? interface_name : "");
+    bool const local = name == "127.0.0.1";
     s->mapped_ports.clear();
     s->mapping_failed = false;
     s->mapping_since = std::chrono::steady_clock::now();
     s->mapping_enabled = name.empty();
-    if (name.empty()) {
-        p.set_str(lt::settings_pack::listen_interfaces, "0.0.0.0:" + port + ",[::]:" + port);
-        p.set_str(lt::settings_pack::outgoing_interfaces, "");
-        p.set_bool(lt::settings_pack::enable_upnp, true);
-        p.set_bool(lt::settings_pack::enable_natpmp, true);
-        p.set_bool(lt::settings_pack::enable_lsd, true);
-    } else {
-        // Every socket goes through the VPN device; port mapping and local discovery would reach
-        // the home router and the LAN directly, so they are off while bound.
-        p.set_str(lt::settings_pack::listen_interfaces, name + ":" + port);
+    auto configure_route = [&](lt::session &session, bool draft) {
+        lt::settings_pack p;
+        std::string listen = draft ? "0" : port;
+        p.set_str(lt::settings_pack::listen_interfaces, name.empty()
+            ? "0.0.0.0:" + listen + ",[::]:" + listen : name + ":" + listen);
         p.set_str(lt::settings_pack::outgoing_interfaces, name);
-        p.set_bool(lt::settings_pack::enable_upnp, false);
-        p.set_bool(lt::settings_pack::enable_natpmp, false);
-        p.set_bool(lt::settings_pack::enable_lsd, false);
-    }
-    s->ses->apply_settings(std::move(p));
+        p.set_bool(lt::settings_pack::enable_upnp, !draft && name.empty());
+        p.set_bool(lt::settings_pack::enable_natpmp, !draft && name.empty());
+        p.set_bool(lt::settings_pack::enable_lsd, name.empty());
+        p.set_bool(lt::settings_pack::enable_dht, !local);
+        session.apply_settings(std::move(p));
+    };
+    configure_route(*s->ses, false);
+    if (s->draft && s->draft->metadata_session) configure_route(*s->draft->metadata_session, true);
 }
 
 namespace {
@@ -1079,13 +1160,13 @@ bool parse_range(std::string line, lt::address &first, lt::address &last) {
     if (a.find('.') != std::string::npos) { a = unpad(a); b = unpad(b); }
     first = lt::make_address(a, ec1);
     last = lt::make_address(b, ec2);
-    return !ec1 && !ec2 && first.is_v4() == last.is_v4();
+    return !ec1 && !ec2 && first.is_v4() == last.is_v4() && first <= last;
 }
 }
 
 int shoal_set_ip_filter(shoal_session *s, const char *path) {
     lt::ip_filter filter;
-    if (!path || !*path) { s->ses->set_ip_filter(filter); return 0; }
+    if (!path || !*path) { s->apply_filter(filter); return 0; }
     std::ifstream in(path);
     if (!in) return -1;
     int ranges = 0;
@@ -1095,7 +1176,8 @@ int shoal_set_ip_filter(shoal_session *s, const char *path) {
         if (!parse_range(line, first, last)) continue;
         try { filter.add_rule(first, last, lt::ip_filter::blocked); ++ranges; } catch (...) {}
     }
-    s->ses->set_ip_filter(filter);
+    if (in.bad()) return -1;
+    if (ranges > 0) s->apply_filter(filter);
     return ranges;
 }
 

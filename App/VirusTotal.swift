@@ -52,25 +52,37 @@ nonisolated struct VTError: LocalizedError, Sendable {
 
 // MARK: keychain
 
-nonisolated enum Keychain {
-    private static let service = "app.shoal.Shoal"
+// Keychain operations can wait for a system dialog. Never run one during a SwiftUI render.
+private actor Keychain {
+    static let shared = Keychain()
+    private var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "app.shoal.Shoal",
+         kSecAttrAccount as String: "virustotal"]
+    }
 
-    static func read(_ account: String) -> String? {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                    kSecAttrAccount as String: account, kSecReturnData as String: true,
-                                    kSecMatchLimit as String: kSecMatchLimitOne]
+    func exists() -> Bool {
+        // An existence query does not request the secret.
+        SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
+    }
+
+    func read() -> String? {
+        var request = query
+        request[kSecReturnData as String] = true
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        guard SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    @discardableResult
-    static func write(_ value: String?, account: String) -> Bool {
-        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                   kSecAttrAccount as String: account]
-        SecItemDelete(base as CFDictionary)
-        guard let value, !value.isEmpty else { return true }
-        var add = base
+    func write(_ value: String?) -> Bool {
+        guard let value, !value.isEmpty else {
+            let result = SecItemDelete(query as CFDictionary)
+            return result == errSecSuccess || result == errSecItemNotFound
+        }
+        let data = [kSecValueData as String: Data(value.utf8)]
+        let status = SecItemUpdate(query as CFDictionary, data as CFDictionary)
+        guard status == errSecItemNotFound else { return status == errSecSuccess }
+        var add = query
         add[kSecValueData as String] = Data(value.utf8)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
@@ -87,9 +99,12 @@ actor VTClient {
     static let spacing: TimeInterval = 15.5
 
     private func waitTurn() async throws {
-        let wait = Self.spacing - Date().timeIntervalSince(lastRequest)
-        if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
-        lastRequest = Date()
+        // Other requests can enter the actor while this one sleeps.
+        while true {
+            let wait = Self.spacing - Date().timeIntervalSince(lastRequest)
+            if wait <= 0 { lastRequest = Date(); return }
+            try await Task.sleep(for: .seconds(wait))
+        }
     }
 
     private func request(_ path: String, key: String) -> URLRequest {
@@ -198,7 +213,9 @@ final class VirusTotal {
 
     /// State per file path.
     private(set) var states: [String: VTState] = [:]
-    private(set) var hasKey = Keychain.read("virustotal") != nil
+    private(set) var hasKey = false
+    private(set) var keyHint: String?
+    @ObservationIgnored private var keyRevision = 0
     /// VirusTotal turned the saved key down during a check; Settings asks for a new one.
     private(set) var keyRejected = false
     /// Progress of checking a key before it is saved.
@@ -233,24 +250,41 @@ final class VirusTotal {
     }
 
     private init() {
+        Task {
+            let saved = await Keychain.shared.exists()
+            if keyRevision == 0 { hasKey = saved }
+        }
         if let data = try? Data(contentsOf: Self.cacheFile),
            let saved = try? JSONDecoder().decode([String: VTVerdict].self, from: data) { cache = saved }
     }
 
     var autoCheck: Bool { (UserDefaults.standard.object(forKey: "virusTotalAuto") as? Bool ?? true) && hasKey }
 
-    func setKey(_ key: String?) {
+    @discardableResult
+    func setKey(_ key: String?) async -> Bool {
+        keyCheck = .checking
         let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines)
-        Keychain.write(trimmed, account: "virustotal")
-        hasKey = Keychain.read("virustotal") != nil
+        guard await Keychain.shared.write(trimmed) else {
+            keyCheck = .failed(String(localized: "Could not update the saved key in Keychain."))
+            return false
+        }
+        keyRevision += 1
+        hasKey = trimmed?.isEmpty == false
+        keyHint = trimmed.map { "••••••••" + $0.suffix(4) }
         keyRejected = false
         keyCheck = .idle
-        // Lookups that failed for want of a key can run again.
         states = states.filter { if case .failed = $0.value { false } else { true } }
+        return true
     }
 
-    /// The last characters of the saved key, so people can tell which key is in use.
-    var keyHint: String? { Keychain.read("virustotal").map { "••••••••" + $0.suffix(4) } }
+    private func lookupKey() async throws -> String {
+        let revision = keyRevision
+        guard let key = await Keychain.shared.read(), revision == keyRevision else {
+            throw VTError(message: String(localized: "Could not read the VirusTotal key. Check Keychain access in Settings."))
+        }
+        keyHint = "••••••••" + key.suffix(4)
+        return key
+    }
 
     /// VirusTotal keys are 64 hexadecimal characters.
     nonisolated static func plausibleKey(_ key: String) -> Bool {
@@ -284,8 +318,7 @@ final class VirusTotal {
             keyCheck = .unreachable(String(localized: "Couldn't reach VirusTotal to check the key: \(error.localizedDescription)"))
             return false
         }
-        setKey(key)
-        return true
+        return await setKey(key)
     }
 
     func state(for file: URL) -> VTState? { states[file.standardizedFileURL.path] }
@@ -312,10 +345,6 @@ final class VirusTotal {
         let path = file.standardizedFileURL.path
         guard !running.contains(path) else { return }
         if !force, case .verdict = states[path] { return }
-        guard let key = Keychain.read("virustotal") else {
-            states[path] = .failed(String(localized: "Add a VirusTotal API key in Settings › VirusTotal."))
-            return
-        }
         running.insert(path)
         states[path] = .hashing
         Task {
@@ -327,6 +356,7 @@ final class VirusTotal {
                     return
                 }
                 states[path] = .checking
+                let key = try await lookupKey()
                 if let verdict = try await VTClient.shared.lookup(sha, key: key), verdict.total > 0 {
                     remember(verdict)
                     states[path] = .verdict(verdict)
@@ -343,12 +373,13 @@ final class VirusTotal {
     /// Uploads a file VirusTotal hasn't seen, waits for the analysis, then shows the verdict.
     func upload(_ file: URL) {
         let path = file.standardizedFileURL.path
-        guard !running.contains(path), let key = Keychain.read("virustotal") else { return }
+        guard !running.contains(path), hasKey else { return }
         running.insert(path)
         states[path] = .uploading
         Task {
             defer { running.remove(path) }
             do {
+                let key = try await lookupKey()
                 let sha = try await hash(path)
                 let analysis = try await VTClient.shared.upload(file, key: key)
                 states[path] = .analyzing

@@ -145,10 +145,13 @@ nonisolated final class Engine: @unchecked Sendable {
         }
     }
 
-    init(stateDirectory: URL, port: Int = 51413, profile: Int = 1, loopback: Bool = false) {
-        let agent = "Shoal/0.1 libtorrent/\(String(cString: shoal_version()))"
+    init(stateDirectory: URL, port: Int = 51413, profile: Int = 1, loopback: Bool = false, suspended: Bool = false) {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "CLI"
+        let agent = "Shoal/\(version) libtorrent/\(String(cString: shoal_version()))"
         queue.sync {
-            session = shoal_session_open(stateDirectory.path, Int32(clamping: port), agent, Int32(clamping: profile), loopback)
+            session = suspended
+                ? shoal_session_suspended(stateDirectory.path, Int32(clamping: port), agent, Int32(clamping: profile))
+                : shoal_session_open(stateDirectory.path, Int32(clamping: port), agent, Int32(clamping: profile), loopback)
             if let session {
                 tcpFirst = shoal_tcp_first(session)
                 limits = (Int(shoal_connection_limit(session)), Int(shoal_file_limit(session)))
@@ -313,7 +316,7 @@ nonisolated final class Engine: @unchecked Sendable {
     func setFilePriority(_ id: String, file: Int, priority: Int) { fire { shoal_set_file_priority($0, id, Int32(file), Int32(priority)) } }
     func setSequential(_ id: String, _ on: Bool) { fire { shoal_set_sequential($0, id, on) } }
     func overrideTrust(_ id: String) { fire { shoal_override_trust($0, id) } }
-    func setRateLimits(download: Int, upload: Int) { fire { shoal_set_rate_limits($0, Int32(download), Int32(upload)) } }
+    func setRateLimits(download: Int, upload: Int) { fire { shoal_set_rate_limits($0, Int32(clamping: download), Int32(clamping: upload)) } }
     func setProfile(_ profile: Int) {
         fire { [self] in
             shoal_set_profile($0, Int32(clamping: profile))

@@ -15,17 +15,13 @@ struct ShoalApp: App {
                 .tint(ShoalPalette.control)
                 .frame(minWidth: 940, minHeight: 560)
         }
-        .defaultSize(width: 1240, height: 760)
+        .defaultSize(width: 1120, height: 720)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Add Torrent…") { store.showAdd = true }
                     .keyboardShortcut("o")
                 Button("Add Magnet Link from Clipboard") {
-                    if let s = NSPasteboard.general.string(forType: .string), s.lowercased().hasPrefix("magnet:") {
-                        store.add(magnet: s)
-                    } else {
-                        store.showAdd = true
-                    }
+                    if !store.add(magnet: NSPasteboard.general.string(forType: .string) ?? "") { store.showAdd = true }
                 }
                 .keyboardShortcut("v", modifiers: [.command, .shift])
                 Button("Import from Transmission…") { store.showTransmissionImport = true }
@@ -56,6 +52,7 @@ struct ShoalApp: App {
                     store.allPaused ? store.resumeAll() : store.pauseAll()
                 }
                 .keyboardShortcut("p", modifiers: [.command, .option])
+                .disabled(!store.canToggleAll)
             }
         }
 

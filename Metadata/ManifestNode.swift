@@ -7,6 +7,11 @@ struct ManifestNode: Identifiable {
     let fileIndex: Int?
     let children: [Self]?
 
+    var fileIndices: [Int] {
+        if let fileIndex { return [fileIndex] }
+        return children?.flatMap(\.fileIndices) ?? []
+    }
+
     static func tree(_ files: [(index: Int, path: String, size: Int64)]) -> [Self] {
         var folders: [String: [Self]] = [:]
         for file in files {

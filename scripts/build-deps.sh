@@ -17,7 +17,7 @@ STAMP="$ROOT/.stamp"
 # Local libtorrent change: try TCP first, fall back to uTP for peers that refuse TCP.
 PATCH="$PWD/scripts/libtorrent-tcp-first.patch"
 PATCH_SHA="$(shasum -a 256 "$PATCH" | cut -c1-12)"
-WANT="openssl-$OPENSSL_VERSION libtorrent-$LIBTORRENT_VERSION+tcp-first-$PATCH_SHA macos-$MIN_MACOS"
+WANT="openssl-$OPENSSL_VERSION libtorrent-$LIBTORRENT_VERSION+tcp-first-$PATCH_SHA macos-$MIN_MACOS system-ssl-paths"
 if [[ -f "$STAMP" && "$(cat "$STAMP")" == "$WANT" ]]; then
   echo "build/deps is up to date ($WANT)"
   exit 0
@@ -51,16 +51,17 @@ for arch in arm64 x86_64; do
   tar -xzf "$SRC/openssl.tar.gz" -C "$dir" --strip-components 1
   (
     cd "$dir"
+    # Stage files under DESTDIR so OpenSSL never embeds the build machine’s home path.
     ./Configure "darwin64-$arch-cc" no-shared no-tests no-docs no-apps no-module \
-      --prefix="$SRC/openssl-$arch-out" --libdir=lib "-mmacosx-version-min=$MIN_MACOS" >/dev/null
+      --prefix=/usr --openssldir=/etc/ssl --libdir=lib "-mmacosx-version-min=$MIN_MACOS" >/dev/null
     make -j"$JOBS" build_libs >/dev/null
-    make install_dev >/dev/null
+    make DESTDIR="$SRC/openssl-$arch-out" install_dev >/dev/null
   )
 done
 mkdir -p "$ROOT/lib" "$ROOT/include"
-cp -R "$SRC/openssl-arm64-out/include/openssl" "$ROOT/include/"
+cp -R "$SRC/openssl-arm64-out/usr/include/openssl" "$ROOT/include/"
 for lib in libssl libcrypto; do
-  lipo -create "$SRC/openssl-arm64-out/lib/$lib.a" "$SRC/openssl-x86_64-out/lib/$lib.a" -output "$ROOT/lib/$lib.a"
+  lipo -create "$SRC/openssl-arm64-out/usr/lib/$lib.a" "$SRC/openssl-x86_64-out/usr/lib/$lib.a" -output "$ROOT/lib/$lib.a"
 done
 
 echo "==> libtorrent $LIBTORRENT_VERSION (arm64 + x86_64)"

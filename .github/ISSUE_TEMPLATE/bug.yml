@@ -1,0 +1,28 @@
+name: Bug report
+description: Report an issue with Shoal on macOS
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove personal paths, tracker addresses, magnet links, hashes, API keys and peer IPs from screenshots or logs. A short description with a public test file is usually enough.
+  - type: input
+    id: environment
+    attributes:
+      label: Shoal version, macOS version and processor
+      placeholder: Shoal 0.3.0, macOS 15.7, Apple M2
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include how you added the transfer and any settings that affect the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: Include the message in Details if relevant.
+    validations:
+      required: true

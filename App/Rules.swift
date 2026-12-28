@@ -30,7 +30,9 @@ final class Rules {
     /// "Resume Anyway" for battery or metered network; dropped once that condition clears.
     @ObservationIgnored private var overridden: Hold?
     @ObservationIgnored private var engine: Engine?
-    @ObservationIgnored private var sessionPaused = false
+    @ObservationIgnored private var sessionPaused = true
+    @ObservationIgnored private var ready = false
+    @ObservationIgnored private var appliedRoute: String?
     @ObservationIgnored private var appliedLimits: (down: Int, up: Int)?
     @ObservationIgnored private var clock: Timer?
 
@@ -48,22 +50,17 @@ final class Rules {
     func attach(_ engine: Engine) {
         self.engine = engine
         engine.setEncryption(required: defaults.bool(forKey: "requireEncryption"))
-        if defaults.bool(forKey: "vpnOnly") {
-            engine.pauseAll(true)
-            sessionPaused = true
-            if let vpn = Conditions.findVPNInterface() {
-                engine.bind(interface: vpn)
-                boundInterface = vpn
-            }
-        }
         Conditions.shared.onChange = { Rules.shared.evaluate() }
         Conditions.shared.start()
         // The schedule changes with the clock, not with any system event.
         clock = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { _ in
             MainActor.assumeIsolated { Rules.shared.evaluate() }
         }
-        evaluate()
-        Task { await loadSavedBlocklist() }
+        Task {
+            await loadSavedBlocklist()
+            ready = true
+            evaluate()
+        }
     }
 
     func evaluate() {
@@ -72,10 +69,7 @@ final class Rules {
         let vpnOnly = defaults.bool(forKey: "vpnOnly")
 
         let wanted = vpnOnly ? conditions.vpnInterface : nil
-        if wanted != boundInterface {
-            engine.bind(interface: wanted)
-            boundInterface = wanted
-        }
+        if wanted != boundInterface { boundInterface = wanted }
 
         var hold: Hold?
         if vpnOnly && conditions.vpnInterface == nil { hold = .vpnMissing }
@@ -85,18 +79,27 @@ final class Rules {
         let effective = hold == overridden ? nil : hold
         if effective != active { active = effective }
 
-        let pause = effective != nil
-        if pause != sessionPaused {
-            engine.pauseAll(pause)
-            sessionPaused = pause
+        let pause = effective != nil || !ready
+        // Never fall back to wildcard listeners while waiting for the tunnel.
+        let route = vpnOnly ? (wanted ?? "127.0.0.1") : ""
+        if pause && !sessionPaused {
+            engine.pauseAll(true)
+            sessionPaused = true
         }
-
+        if ready && appliedRoute != route {
+            engine.bind(interface: route)
+            appliedRoute = route
+        }
         let calls = defaults.bool(forKey: "slowDuringCalls") && conditions.microphoneInUse
         if calls != throttled { throttled = calls }
         let window = Schedule.current.window(containing: Date())
         if (window != nil) != scheduled { scheduled = window != nil }
         if window?.end != scheduleEnds { scheduleEnds = window?.end }
         applyLimits()
+        if !pause && sessionPaused {
+            engine.pauseAll(false)
+            sessionPaused = false
+        }
     }
 
     func resumeAnyway() {
@@ -113,8 +116,9 @@ final class Rules {
     /// Applies the person's limits, lowered while a call is on.
     func applyLimits() {
         let schedule = Schedule.current
-        let userDown = (scheduled ? schedule.downloadKB : defaults.integer(forKey: "downloadLimitKB")) * 1024
-        let userUp = (scheduled ? schedule.uploadKB : defaults.integer(forKey: "uploadLimitKB")) * 1024
+        func bytes(_ kb: Int) -> Int { min(max(0, kb), Int(Int32.max) / 1024) * 1024 }
+        let userDown = bytes(scheduled ? schedule.downloadKB : defaults.integer(forKey: "downloadLimitKB"))
+        let userUp = bytes(scheduled ? schedule.uploadKB : defaults.integer(forKey: "uploadLimitKB"))
         func cap(_ user: Int, _ limit: Int) -> Int { user == 0 ? limit : min(user, limit) }
         let limits = throttled ? (down: cap(userDown, Self.callDownload), up: cap(userUp, Self.callUpload))
                                : (down: userDown, up: userUp)
@@ -155,12 +159,17 @@ final class Rules {
             guard data.count < 200 * 1024 * 1024 else { throw EngineError(message: String(localized: "The list is too large.")) }
             if data.starts(with: [0x1f, 0x8b]) { data = try await Self.gunzip(data) }
             try FileManager.default.createDirectory(at: Self.blocklistFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: Self.blocklistFile, options: .atomic)
-            guard let ranges = await engine?.setIPFilter(Self.blocklistFile), ranges > 0 else {
-                try? FileManager.default.removeItem(at: Self.blocklistFile)
-                _ = await engine?.setIPFilter(nil)
-                blocklistRanges = nil
+            let candidate = Store.stateDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: candidate) }
+            try data.write(to: candidate)
+            guard let ranges = await engine?.setIPFilter(candidate), ranges > 0 else {
                 throw EngineError(message: String(localized: "No address ranges found. Use a P2P or eMule DAT list."))
+            }
+            do {
+                try data.write(to: Self.blocklistFile, options: .atomic)
+            } catch {
+                _ = await engine?.setIPFilter(blocklistRanges == nil ? nil : Self.blocklistFile)
+                throw error
             }
             blocklistRanges = ranges
             if !source.isFileURL { defaults.set(source.absoluteString, forKey: "blocklistURL") }

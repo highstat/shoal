@@ -2,40 +2,28 @@ import SwiftUI
 
 struct AddTransferControl: View {
     @Environment(Store.self) private var store
-    @State private var useImport = false
-
-    private var title: LocalizedStringKey { useImport ? "Import" : "Add Torrent" }
     private var ink: Color { ShoalPalette.onInk }
 
     var body: some View {
         HStack(spacing: 0) {
-            Button {
-                if useImport { store.showTransmissionImport = true }
-                else { store.showAdd = true }
-            } label: {
+            Button { store.showAdd = true } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: useImport ? "square.and.arrow.down" : "plus")
-                        .frame(width: 15).contentTransition(.opacity)
-                    ZStack(alignment: .leading) {
-                        Text("Add Torrent").hidden().accessibilityHidden(true)
-                        Text("Import").hidden().accessibilityHidden(true)
-                        Text(title).contentTransition(.opacity)
-                    }
+                    Image(systemName: "plus").frame(width: 15)
+                    Text("Add Torrent")
                 }
-                    .lineLimit(1)
-                    .padding(.horizontal, 11)
-                    .frame(height: 30)
-                    .contentShape(Rectangle())
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .frame(height: 30)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(title))
+            .accessibilityLabel("Add Torrent")
             Rectangle().fill(ink.opacity(0.28)).frame(width: 1, height: 14)
             Menu {
-                Picker("Add method", selection: $useImport) {
-                    Text("Add Torrent").tag(false)
-                    Text("Import from Transmission…").tag(true)
+                Button("Add Magnet Link from Clipboard") {
+                    if !store.add(magnet: NSPasteboard.general.string(forType: .string) ?? "") { store.showAdd = true }
                 }
-                .pickerStyle(.inline)
+                Button("Import from Transmission…") { store.showTransmissionImport = true }
             } label: {
                 Image(systemName: "chevron.down").opacity(0)
                     .frame(width: 30, height: 30).contentShape(Rectangle())
@@ -55,7 +43,6 @@ struct AddTransferControl: View {
         .foregroundStyle(ink)
         .padding(2)
         .background(ShoalPalette.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .shoalAnimation(value: useImport)
     }
 }
 

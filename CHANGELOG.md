@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+
+- Paste several magnet links, one per line. Shoal skips exact duplicates in a batch and opens each review in order.
+- Filter by path or extension and click **Only Matches** to keep just those files. The review shows how many selected files are hidden by the filter. It also handles disks that previously showed zero free space incorrectly.
+- **Prepare for Playback** prioritizes the start of the chosen video and shows verified bytes as they arrive. The player now has a volume slider, arrow key volume controls and a mute shortcut (**M**). Press Play at the end of a video to restart it.
+- Search by a file inside a transfer. Sort each queue section by date, name, size or progress. The sidebar now separates paused transfers and items that need review.
+- Pause All now handles active seeds even when every download is finished. Paused seeds no longer count as sharing. Click a completion notification to return to Shoal.
+- The filename check recognizes more macOS packages and scripts disguised as media. Finder previews and Transmission import use the same examples in regression tests.
+- The engine starts with external connections disabled until initial network settings have been applied. Magnet review follows the session's interface, IP filter, encryption and pause state. An invalid replacement blocklist leaves the existing filter in place.
+- Opening a transfer no longer reads a VirusTotal secret on the main thread. Keychain operations run separately from the interface.
+- The DMG build runs local regression tests against the bundled engine. Releases include SHA256SUMS for the two DMG filenames. Packaging checks the app and Quick Look extension for local build paths.
+
+**Installation** requires macOS 14 or later on Apple silicon or Intel. The DMG contains an ad-hoc signed build. Apple has not notarized it. Read the installation notes in the README before opening it.
+
 ## 0.2.2
 
 - Faster downloads: the bundled libtorrent tries TCP before uTP and falls back to uTP for peers that refuse TCP (`scripts/libtorrent-tcp-first.patch`). From a local seed over loopback, 128 MiB took 0.46 s instead of 1.18 s. On the public Debian netinst swarm, 300 MB took 30–37 s, while uTP-first took 39 s or more and twice did not reach 300 MB within 60 s.

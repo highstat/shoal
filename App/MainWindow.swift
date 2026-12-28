@@ -19,7 +19,7 @@ enum Format {
         f.allowsNonnumericFormatting = false
         return f.string(fromByteCount: n)
     }
-    static func rate(_ n: Int) -> String { bytes(Int64(n)) + "/s" }
+    static func rate(_ n: Int) -> String { String(localized: "\(bytes(Int64(n)))/s") }
     static func duration(_ t: TimeInterval) -> String {
         let f = DateComponentsFormatter()
         f.unitsStyle = .abbreviated
@@ -50,7 +50,7 @@ struct ContentView: View {
         }
         .navigationTitle("Shoal")
         .navigationSubtitle(subtitle)
-        .searchable(text: $store.search, placement: .toolbar, prompt: Text("Search transfers"))
+        .searchable(text: $store.search, placement: .toolbar, prompt: Text("Search transfers and files"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -65,7 +65,7 @@ struct ContentView: View {
                     .shoalAnimation(value: store.allPaused)
                 }
                 .help(store.allPaused ? "Resume all transfers" : "Pause all transfers")
-                .disabled(store.transfers.isEmpty)
+                .disabled(!store.canToggleAll)
             }
             if #available(macOS 26.0, *) {
                 ToolbarItem(placement: .primaryAction) { addButton }
@@ -115,7 +115,7 @@ struct ContentView: View {
             return !usable.isEmpty
         }
         .onPasteCommand(of: [.plainText, .url]) { _ in
-            if let s = NSPasteboard.general.string(forType: .string), s.lowercased().hasPrefix("magnet:") { store.add(magnet: s) }
+            if let s = NSPasteboard.general.string(forType: .string) { store.add(magnet: s) }
         }
     }
 
@@ -126,7 +126,7 @@ struct ContentView: View {
     private var subtitle: Text {
         let t = store.totals
         if t.onTheMove == 0 { return Text("\(store.transfers.count) transfers") }
-        if let ready = t.readyBy { return Text("\(t.onTheMove) on the move · all ready by \(Format.clock(ready))") }
+        if let ready = t.readyBy { return Text("\(t.onTheMove) active · ready by \(Format.clock(ready))") }
         return Text("\(t.onTheMove) on the move")
     }
 }
@@ -136,8 +136,10 @@ struct SidebarView: View {
     @AppStorage(AppUpdates.enabledKey) private var appUpdates = false
     @FocusState private var focused: Bool
 
+    private var showAttention: Bool { store.sidebar == .attention || store.count(.attention) > 0 }
+
     private var items: [SidebarItem] {
-        [.all, .downloading, .sharing, .finished] + Kind.allCases.filter { store.count(.kind($0)) > 0 }.map { .kind($0) }
+        [.all, .downloading, .sharing, .paused, .finished] + (showAttention ? [.attention] : []) + Kind.allCases.filter { store.count(.kind($0)) > 0 }.map { .kind($0) }
     }
 
     var body: some View {
@@ -146,7 +148,11 @@ struct SidebarView: View {
                 NavRow(item: .all, title: "All Transfers", symbol: "tray.full")
                 NavRow(item: .downloading, title: "Downloading", symbol: "arrow.down")
                 NavRow(item: .sharing, title: "Sharing", symbol: "arrow.up")
+                NavRow(item: .paused, title: "Paused", symbol: "pause.circle")
                 NavRow(item: .finished, title: "Finished", symbol: "checkmark.circle")
+                if showAttention {
+                    NavRow(item: .attention, title: "Needs Review", symbol: "exclamationmark.shield")
+                }
                 let kinds = Kind.allCases.filter { store.count(.kind($0)) > 0 }
                 if !kinds.isEmpty {
                     Text("Categories")
@@ -294,7 +300,7 @@ private struct NavRow: View {
             HStack(spacing: 9) {
                 Image(systemName: symbol)
                     .font(.system(size: 13, weight: .regular))
-                    .foregroundStyle(selected ? ShoalPalette.ink : ShoalPalette.muted)
+                    .foregroundStyle(item == .attention ? Color.red : (selected ? ShoalPalette.ink : ShoalPalette.muted))
                     .frame(width: 18)
                 Text(title)
                     .foregroundStyle(ShoalPalette.ink)
@@ -365,9 +371,9 @@ private struct DiskFooter: View {
             while !Task.isCancelled {
                 let reading = await Task.detached { () -> (free: Int64, total: Int64)? in
                     let values = try? URL(fileURLWithPath: folder.path).resourceValues(forKeys: [
-                        .volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey
+                        .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey, .volumeTotalCapacityKey
                     ])
-                    guard let free = values?.volumeAvailableCapacityForImportantUsage,
+                    guard let free = values?.shoalAvailableBytes,
                           let total = values?.volumeTotalCapacity, total > 0 else { return nil }
                     return (min(max(0, free), Int64(total)), Int64(total))
                 }.value
@@ -381,69 +387,130 @@ private struct DiskFooter: View {
 
 struct TransferListView: View {
     @Environment(Store.self) private var store
+    @AppStorage("queueSort") private var sort: QueueSort = .added
 
     var body: some View {
-        let items = store.visible
-        let moving = items.filter(\.isOnTheMove)
-        let paused = items.filter { $0.snap.paused && !$0.snap.isDone && $0.snap.trust != .blocked }
-        let blocked = items.filter { $0.snap.trust == .blocked }
-        let done = items.filter { $0.snap.isDone }
-        let order = moving + blocked + paused + done
+        let items = store.visible.sorted { sort.ordered($0, $1) }
+        let groups = Dictionary(grouping: items, by: Grouping.init)
+        let ids = Grouping.allCases.flatMap { groups[$0, default: []].map(\.id) }
         Group {
             if store.transfers.isEmpty {
                 EmptyState()
             } else if items.isEmpty {
-                ContentUnavailableView.search
+                ContentUnavailableView {
+                    Label("No matching transfers", systemImage: "line.3.horizontal.decrease.circle")
+                } actions: {
+                    Button("Show All Transfers") { store.clearFilters() }.shoalButton()
+                }
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-                        group("On the move · \(moving.count)", moving)
-                        group("Stopped at the contents check · \(blocked.count)", blocked)
-                        group("Paused", paused)
-                        group("Finished · \(done.count)", done)
+                ScrollViewReader { reader in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                            ForEach(Grouping.allCases, id: \.self) { section in
+                                if let rows = groups[section] {
+                                    group(section, rows)
+                                }
+                            }
+                        }
+                        .padding(.bottom, 12)
                     }
-                    .padding(.bottom, 12)
-                }
-                .focusable()
-                .focusEffectDisabled()
-                .onMoveCommand { direction in
-                    let ids = order.map(\.id)
-                    guard !ids.isEmpty else { return }
-                    let i = store.selection.flatMap(ids.firstIndex(of:))
-                    switch direction {
-                    case .up: store.selection = ids[max(0, (i ?? ids.count) - 1)]
-                    case .down: store.selection = ids[min(ids.count - 1, (i ?? -1) + 1)]
-                    default: break
+                    .focusable()
+                    .focusEffectDisabled()
+                    .onMoveCommand { direction in
+                        let i = store.selection.flatMap(ids.firstIndex(of:))
+                        switch direction {
+                        case .up: store.selection = ids[max(0, (i ?? ids.count) - 1)]
+                        case .down: store.selection = ids[min(ids.count - 1, (i ?? -1) + 1)]
+                        default: break
+                        }
+                    }
+                    .onKeyPress(.return) {
+                        guard let transfer = store.transfer(store.selection) else { return .ignored }
+                        store.details(transfer)
+                        return .handled
+                    }
+                    .onKeyPress(.escape) {
+                        guard store.selection != nil else { return .ignored }
+                        store.selection = nil
+                        return .handled
+                    }
+                    .onChange(of: store.selection) { _, id in
+                        if let id { reader.scrollTo(id) }
                     }
                 }
-                .onKeyPress(.escape) {
-                    guard store.selection != nil else { return .ignored }
-                    store.selection = nil
-                    return .handled
+            }
+        }
+        .onChange(of: ids) { _, newIDs in
+            if let selected = store.selection, !newIDs.contains(selected) {
+                store.selection = nil
+                store.showDetails = false
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !store.transfers.isEmpty {
+                HStack(spacing: 16) {
+                    Label(Format.rate(store.totals.downloadRate), systemImage: "arrow.down")
+                        .help("Total download speed")
+                    Label(Format.rate(store.totals.uploadRate), systemImage: "arrow.up")
+                        .help("Total upload speed")
+                    Spacer(minLength: 0)
+                    Menu {
+                        Picker("Sort within groups", selection: $sort) {
+                            ForEach(QueueSort.allCases, id: \.self) { option in
+                                Text(option.title).tag(option)
+                            }
+                        }.pickerStyle(.inline)
+                    } label: {
+                        Label(sort.title, systemImage: "arrow.up.arrow.down")
+                    }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .help("Sort within groups")
                 }
+                .font(.callout).monospacedDigit().lineLimit(1)
+                .padding(.horizontal, 20).frame(height: 38)
+                .background(.bar).overlay(alignment: .top) { Divider() }
             }
         }
     }
 
-    @ViewBuilder
-    private func group(_ title: LocalizedStringKey, _ transfers: [Transfer]) -> some View {
-        if !transfers.isEmpty {
-            Section {
-                ForEach(transfers) { t in
-                    SelectableRow(transfer: t)
-                    if t.id != transfers.last?.id { Divider().padding(.leading, 66) }
-                }
-            } header: {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(ShoalPalette.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(ShoalPalette.subtle)
-                    .overlay(alignment: .top) { Rectangle().fill(ShoalPalette.border).frame(height: 1) }
-                    .overlay(alignment: .bottom) { Rectangle().fill(ShoalPalette.border).frame(height: 1) }
-                    .accessibilityAddTraits(.isHeader)
+    private enum Grouping: CaseIterable {
+        case attention, active, paused, finished
+
+        init(_ transfer: Transfer) {
+            if transfer.needsAttention { self = .attention }
+            else if transfer.snap.isDone { self = .finished }
+            else if transfer.snap.paused { self = .paused }
+            else { self = .active }
+        }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .attention: "Needs Review"
+            case .active: "Downloading"
+            case .paused: "Paused"
+            case .finished: "Finished"
             }
+        }
+    }
+
+    private func group(_ section: Grouping, _ rows: [Transfer]) -> some View {
+        Section {
+            ForEach(rows) { t in
+                SelectableRow(transfer: t).id(t.id)
+                if t.id != rows.last?.id { Divider().padding(.leading, 70) }
+            }
+        } header: {
+            HStack(spacing: 7) {
+                Text(section.title).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(section == .attention ? Color.red : ShoalPalette.ink)
+                Text(rows.count.formatted()).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 20).padding(.vertical, 8)
+            .background(ShoalPalette.subtle)
+            .overlay(alignment: .bottom) { Divider() }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
         }
     }
 }
@@ -458,7 +525,7 @@ private struct SelectableRow: View {
     var body: some View {
         let selected = store.selection == transfer.id
         TransferRow(transfer: transfer)
-            .padding(.horizontal, 16).padding(.vertical, 4)
+            .padding(.horizontal, 20).padding(.vertical, 8)
             .background(selected ? ShoalPalette.ink.opacity(0.08) : (hover ? ShoalPalette.ink.opacity(0.035) : .clear))
             .overlay(alignment: .leading) {
                 if selected { Rectangle().fill(ShoalPalette.ink).frame(width: 2).transition(.opacity) }
@@ -478,16 +545,21 @@ private struct SelectableRow: View {
 private struct EmptyState: View {
     @Environment(Store.self) private var store
     var body: some View {
-        ContentUnavailableView {
-            VStack(spacing: 10) {
-                MetadataOrb(active: false).frame(width: 58, height: 58)
-                Text("No transfers yet")
+        VStack(spacing: 14) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 86, height: 86)
+                .accessibilityHidden(true)
+            Text("Add your first torrent").font(.title.weight(.semibold))
+            Text("Drop a .torrent file here or paste magnet links with ⌘V. Choose what to save before the download starts.")
+                .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .frame(maxWidth: 350).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button("Add Torrent…") { store.showAdd = true }.shoalButton(prominent: true)
+                Button("Import from Transmission…") { store.showTransmissionImport = true }.shoalButton()
             }
-        } description: {
-            Text("Drop a .torrent file here, paste a magnet link with ⌘V, or click a magnet link in your browser. Shoal looks inside every torrent before downloading anything.")
-        } actions: {
-            Button("Add Torrent…") { store.showAdd = true }.shoalButton(prominent: true)
+            .controlSize(.large).padding(.top, 6)
         }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -502,11 +574,15 @@ struct TransferRow: View {
     var body: some View {
         let s = transfer.snap
         HStack(spacing: 12) {
-            KindTile(kind: transfer.kind, tone: attention ? .red : (transfer.isOnTheMove ? ShoalPalette.ink : ShoalPalette.muted))
+            KindTile(kind: transfer.kind, tone: attention ? .red : (transfer.isOnTheMove ? ShoalPalette.ink : ShoalPalette.muted), size: 38)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(transfer.displayName).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if transfer.isSharing && s.uploadRate > 0 {
+                        Text("↑ \(Format.rate(s.uploadRate))")
+                            .font(.callout).foregroundStyle(.secondary).monospacedDigit().fixedSize()
+                    }
                     if s.downloadRate > 0 && !s.isDone {
                         Text("↓ \(Format.rate(s.downloadRate))")
                             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
@@ -514,8 +590,15 @@ struct TransferRow: View {
                             .fixedSize()
                     }
                 }
-                Text(summary).font(.callout).foregroundStyle(attention ? Color.red : .secondary)
-                    .lineLimit(1).truncationMode(.tail)
+                HStack(spacing: 6) {
+                    if !s.isDone && !attention && s.hasMetadata && s.totalWanted > 0 {
+                        Text(min(1, max(0, s.progress)), format: .percent.precision(.fractionLength(0)).rounded(rule: .down))
+                            .font(.callout.weight(.semibold)).monospacedDigit().fixedSize()
+                    }
+                    Text(summary).font(.callout).foregroundStyle(attention ? Color.red : .secondary)
+                        .lineLimit(attention ? 2 : 1).truncationMode(.tail)
+                        .help(summary)
+                }
                 if !s.isDone && !attention && s.hasMetadata {
                     ProgressView(value: min(1, max(0, s.progress)))
                         .progressViewStyle(DotRailStyle(moving: !s.paused && s.downloadRate > 0))
@@ -549,7 +632,7 @@ struct TransferRow: View {
         }
         .contextMenu {
             Button("Details") { store.details(transfer) }
-            if s.trust != .blocked && !s.isDone {
+            if s.trust != .blocked {
                 Button(s.paused ? "Resume" : "Pause") { store.togglePause(transfer) }
             }
             Button("Show in Finder") { store.reveal(transfer) }
@@ -564,13 +647,8 @@ struct TransferRow: View {
         }
     }
 
-    private var attention: Bool { transfer.snap.trust == .blocked || transfer.snap.diskIssue != 0 || !transfer.snap.error.isEmpty || virusWarning != nil }
-    /// A file in this transfer that several antivirus engines flag.
-    private var virusWarning: (file: String, verdict: VTVerdict)? {
-        let root = URL(fileURLWithPath: transfer.snap.savePath).appendingPathComponent(transfer.snap.name)
-        guard let worst = VirusTotal.shared.worst(under: root), worst.verdict.level == .danger else { return nil }
-        return worst
-    }
+    private var attention: Bool { transfer.needsAttention }
+    private var virusWarning: (file: String, verdict: VTVerdict)? { transfer.virusWarning }
     private var stalled: Bool {
         let s = transfer.snap
         return s.hasMetadata && s.state == .downloading && !s.paused && s.downloadRate == 0
@@ -597,7 +675,7 @@ struct TransferRow: View {
     private var action: Action {
         if transfer.snap.trust == .blocked || virusWarning != nil { return .review }
         if transfer.snap.storageMissing || transfer.snap.diskIssue == Int(SHOAL_DISK_MISSING_FILES) { return transfer.files.isEmpty ? .retry : .locate }
-        if !transfer.snap.error.isEmpty { return .retry }
+        if !transfer.snap.error.isEmpty || transfer.snap.diskIssue != 0 { return .retry }
         if transfer.canWatch { return .watch }
         if transfer.snap.isDone { return .reveal }
         if transfer.snap.paused { return .resume }
@@ -618,7 +696,7 @@ struct TransferRow: View {
         case .front: store.engine.moveToFront(transfer.id)
         case .locate: locating = true
         case .retry: store.engine.resume(transfer.id)
-        case .settings: openSettings()
+        case .settings: openSettings(.general)
         case .refresh:
             store.engine.refreshPeers(transfer.id)
             refreshRequested = true
@@ -636,9 +714,11 @@ struct TransferRow: View {
             return String(localized: "VirusTotal: \(warning.verdict.malicious) antivirus engines flag “\(warning.file)”")
         }
         if let reason = transfer.stallReason { return reason }
-        if let eta = transfer.playbackETA { return String(localized: "Estimated playback buffer: \(Format.duration(eta))") }
+        if let buffer = transfer.bufferStatus { return buffer }
         if s.isDone {
-            let base = String(localized: "Finished") + " · " + Format.bytes(s.totalWanted)
+            let state = transfer.isSharing ? String(localized: "Sharing") :
+                (s.paused ? String(localized: "Sharing paused") : String(localized: "Finished"))
+            let base = state + " · " + Format.bytes(s.totalWanted)
             return transfer.sortedTo.map { base + " · " + String(localized: "moved to \($0.lastPathComponent)") } ?? base
         }
         let size = String(localized: "\(Format.bytes(s.totalWantedDone)) of \(Format.bytes(s.totalWanted))")
@@ -656,7 +736,7 @@ enum Trust {
     static func sentence(_ reason: TrustReason, detail: String) -> String {
         let file = (detail as NSString).lastPathComponent
         switch reason {
-        case .disguisedProgram: return String(localized: "Holds “\(file)”, a program in a torrent that looks like a video. Nothing was downloaded.")
+        case .disguisedProgram: return String(localized: "“\(file)” looks like software disguised as media. Shoal stopped the download.")
         case .noVideo: return String(localized: "Named like a video, but there is no video inside. Nothing was downloaded.")
         case .archivedVideo: return String(localized: "The video is packed in an archive (“\(file)”). This is a common trick; check it before opening.")
         case .shortcut: return String(localized: "Holds a Windows shortcut (“\(file)”) that could run a program. Nothing was downloaded.")
